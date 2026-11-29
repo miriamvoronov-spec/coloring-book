@@ -4,7 +4,7 @@
 @font-face { font-family: 'Waltograph'; src: url('../assets/fonts/waltograph42.woff2') format('woff2'); font-display: swap; }
 
 /* Layout: one screen at a time, full height; a candle-lit walnut library with paper and gold.
-   This app deliberately keeps a single warm, dark look in both system themes. */
+   Dark by default; Settings offers light, dark, or follow the device (data-mode on <html>). */
 :root {
   --wood-0: #1b0f08;
   --wood-1: #2b1a10;
@@ -479,7 +479,13 @@ body[data-tb="bottom"] .reader--color .reader__main { padding-bottom: 78px; }
 :root[data-theme="rose"] { --wood-0: #1f0713; --wood-1: #3b1028; --wood-2: #64203f; --wood-3: #93415f; --gold: #f2c4a0; --gold-hi: #fff0e4; --gold-deep: #c58a68; --muted: #e8bccb; }
 :root[data-theme="forest"] { --wood-0: #06130d; --wood-1: #0f2a1d; --wood-2: #1e4430; --wood-3: #3a6a4b; --gold: #e9d27a; --gold-hi: #fff7c9; --gold-deep: #a99140; --muted: #bcd3b8; }
 :root[data-theme="cream"] { --wood-0: #e9dcc2; --wood-1: #f3e8d2; --wood-2: #fbf4e4; --wood-3: #d9c39b; --paper: #3a2614; --paper-2: #5b4127; --gold: #9c6b2f; --gold-hi: #c99448; --gold-deep: #6e4818; --muted: #7c6448; color-scheme: light; }
-:root[data-theme="cream"] .btn--gold, :root[data-theme="cream"] .pill--gold { color: #fffaf0; }
+:root[data-theme="cream"] .btn--gold, :root[data-theme="cream"] .pill--gold,
+:root[data-mode="light"] .btn--gold, :root[data-mode="light"] .pill--gold { color: #fffaf0; }
+/* light mode: a light version of each theme (chosen in Settings → בהיר / כהה) */
+:root[data-mode="light"][data-theme="walnut"] { --wood-0: #e9dcc2; --wood-1: #f3e8d2; --wood-2: #fbf4e4; --wood-3: #d9c39b; --paper: #3a2614; --paper-2: #5b4127; --gold: #9c6b2f; --gold-hi: #c99448; --gold-deep: #6e4818; --muted: #7c6448; }
+:root[data-mode="light"][data-theme="night"] { --wood-0: #d6dcf2; --wood-1: #e6eafa; --wood-2: #f5f7ff; --wood-3: #b7c0e4; --paper: #1b2350; --paper-2: #34407a; --gold: #8a6d1f; --gold-hi: #b8932e; --gold-deep: #5c470f; --muted: #58618c; }
+:root[data-mode="light"][data-theme="rose"] { --wood-0: #f0d6e0; --wood-1: #f8e7ee; --wood-2: #fff5f8; --wood-3: #e0b3c4; --paper: #4a1530; --paper-2: #6e2f4c; --gold: #a24f66; --gold-hi: #c7778a; --gold-deep: #7a3346; --muted: #8a5468; }
+:root[data-mode="light"][data-theme="forest"] { --wood-0: #d7e5d3; --wood-1: #e7f0e3; --wood-2: #f6faf2; --wood-3: #b3ccae; --paper: #173225; --paper-2: #2f5240; --gold: #7d6a1c; --gold-hi: #a8902f; --gold-deep: #574812; --muted: #4f6b57; }
 
 /* ---------- app bar ---------- */
 .appbar { display: flex; align-items: center; gap: 10px; padding-block: max(12px, env(safe-area-inset-top, 0px)) 6px; min-height: 64px; }
@@ -1058,3 +1064,22 @@ body:has(.settings) .player { display: none; }
 @media (prefers-reduced-motion: reduce) { .fin.is-in .fin__paint, .fin.is-in .fin__brush { animation: none; -webkit-mask-image: none; mask-image: none; } }
 .acct__link, .acct__sql { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, monospace; padding: 10px; border-radius: 10px; border: 1px solid rgba(214,178,94,.45); background: rgba(0,0,0,.25); color: inherit; }
 .acct__sql { resize: vertical; margin-top: 10px; }
+
+/* ── Light mode (Settings → 🌗): surfaces that dark mode draws as dark glass become light paper ── */
+:root[data-mode="light"] { --veil: rgba(70,40,15,.06); --edge: rgba(110,72,24,.28); --sheet-lt: rgba(255,251,242,.97); }
+:root[data-mode="light"] :is(.icon-btn, .field, .pill:not(.pill--gold), .icon-choice, .cat-card--add, .legend__chip, .layers__row, .pick-pages__item,
+  .theme-choice, .font-choice, .wiz__tile, .hist-chip__x, .seg, .logo-choice, .set-card, .lockpat, .lockpin__dots, .lockpass, .acct__link, .acct__sql,
+  .acct .field, .acct input:not([type=checkbox]):not([type=range]), .acct select) { background: var(--veil); border-color: var(--edge); color: var(--paper); }
+:root[data-mode="light"] .acct .field::placeholder, :root[data-mode="light"] .field::placeholder { color: rgba(58,38,20,.4); }
+:root[data-mode="light"] .acct select option { background: #fffaf0; color: #3a2614; }
+:root[data-mode="light"] :is(.toast, .arrow, .job, .job-pill, .list-pill, .install-bar, .refwin, .sol-bar, .player__panel, .fin__x, .acct__tab:not(.is-on)) {
+  background: var(--sheet-lt); color: var(--paper); border-color: var(--edge); box-shadow: 0 8px 24px rgba(60,35,15,.16); }
+:root[data-mode="light"] .acct__card { background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,250,240,.6)); border-color: var(--edge);
+  box-shadow: 0 10px 30px rgba(60,35,15,.12), inset 0 1px 0 rgba(255,255,255,.8); }
+:root[data-mode="light"] .acct__card .btn:not(.btn--gold):not(.acct__google) { color: var(--paper); background: var(--veil); border-color: var(--edge); }
+:root[data-mode="light"] .acct__invite { color: var(--gold-deep); }
+:root[data-mode="light"] .acct__err { color: #a3322a; }
+:root[data-mode="light"] .lockpin__key { background: rgba(255,255,255,.7); color: var(--paper); border-color: var(--edge); }
+:root[data-mode="light"] .job__bar, :root[data-mode="light"] .job-pill__bar { background: rgba(70,40,15,.12); }
+:root[data-mode="light"] .fin { background: radial-gradient(120% 90% at 50% 30%, rgba(255,250,238,.97), rgba(233,220,194,.98)); }
+:root[data-mode="light"] .btn--ghost { color: var(--paper); border-color: var(--edge); }
