@@ -5,6 +5,7 @@
  */
 import { unzipSync, strFromU8 } from 'fflate';
 import { prefs, store, uid } from './store';
+import { canvasToPalettePng } from './pngpal';
 import type { BookMeta, Category, Label, LegendEntry, PageKind, PageRec } from './types';
 
 /** Long side of a stored coloring page. Big enough for zoom, small enough for a phone's memory. */
@@ -108,12 +109,14 @@ async function coloringPage(bookId: string, blob: Blob, meta: ManifestPage, clea
   const [w, h, s] = fit(iw, ih, MAX_SIDE);
   let c = drawTo(img, w, h);
   if (clean) c = cleanLineArt(c);
+  // black lines (and a few colour squares) need only a small palette PNG: much faster to save and about 5× smaller
+  const lineArt = clean || !!meta.lines || colorfulness(c, w, h) < 0.05;
   // labels are in the source image's pixels; scale them to the stored size
   const ls = meta.size ? w / meta.size.width : s;
   const labels = (meta.labels ?? []).map((l) => ({ ...l, x: l.x * ls, y: l.y * ls, size: (l.size || 40) * ls }));
   return {
     // an untouched page keeps its own (already small) file instead of a bigger re-encoded copy
-    id: uid('p'), bookId, kind: 'coloring', width: w, height: h, image: !clean && w === iw && h === ih && /png|jpe?g|webp/.test(blob.type) ? blob : await toBlob(c),
+    id: uid('p'), bookId, kind: 'coloring', width: w, height: h, image: !clean && w === iw && h === ih && /png|jpe?g|webp/.test(blob.type) ? blob : lineArt ? canvasToPalettePng(c) : await toBlob(c),
     labels, legend: meta.legend ?? [], numbersInImage: meta.numbersInImage ?? (meta.labels ? true : false),
     solution, title: meta.title,
   };
