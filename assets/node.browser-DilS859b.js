@@ -1,0 +1,1 @@
+import{A as o}from"./index-pt9TLabE.js";import"./index-CPR2_WQl.js";function n(e){return new Proxy({},{get(i,t){if(typeof t!="symbol")throw new o(`\`${e}.${t}\` is not available in this environment; it needs a Node.js-compatible runtime`)}})}const s=n("fs"),f=n("path");export{s as fs,f as path};
