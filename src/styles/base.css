@@ -30,6 +30,9 @@
   color-scheme: dark;
 }
 
+/* the app has its own dark look: a browser in dark mode must not darken it again (tablet ≠ phone colours) */
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) { color-scheme: only dark; } }
+
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
