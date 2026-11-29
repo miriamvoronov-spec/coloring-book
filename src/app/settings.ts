@@ -60,12 +60,17 @@ export const CORNER_STYLES: { id: string; name: string }[] = [
   { id: 'none', name: 'בלי עיגול' },
 ];
 
-export interface Settings { name: string; theme: ThemeId; titleFont: string; sounds: boolean; sparkles: boolean; customBg: string; customAccent: string }
+/** Dark or light look, or follow the device's own setting. */
+export type ModeId = 'dark' | 'light' | 'auto';
+export const MODES: [ModeId, string][] = [['light', '☀️ בהיר'], ['dark', '🌙 כהה'], ['auto', '📱 לפי המכשיר']];
+
+export interface Settings { name: string; theme: ThemeId; mode: ModeId; titleFont: string; sounds: boolean; sparkles: boolean; customBg: string; customAccent: string }
 
 export function settings(): Settings {
   return {
     name: prefs.get('name', ''),
     theme: prefs.get<ThemeId>('theme', 'walnut'),
+    mode: prefs.get<ModeId>('mode', 'dark'),
     titleFont: prefs.get('titleFont', 'suez'),
     sounds: prefs.get('sound', true),
     sparkles: prefs.get('sparkles', true),
@@ -79,29 +84,52 @@ export function saveSettings(s: Partial<Settings>): void {
   applySettings();
 }
 
+const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+let watching = false;
+
+/** The look in use now: 'light' or 'dark' (a cream theme is always light). */
+export function effectiveMode(s = settings()): 'light' | 'dark' {
+  if (s.theme === 'cream') return 'light';
+  if (s.mode === 'auto') return darkQuery?.matches === false ? 'light' : 'dark';
+  return s.mode;
+}
+
 export function applySettings(): void {
   const s = settings();
   const root = document.documentElement;
   root.dataset.theme = s.theme;
+  const mode = effectiveMode(s);
+  root.dataset.mode = mode;
+  if (!watching && darkQuery) {
+    watching = true;
+    darkQuery.addEventListener?.('change', () => { if (settings().mode === 'auto') applySettings(); });
+  }
   const vars = ['--wood-0', '--wood-1', '--wood-2', '--wood-3', '--gold', '--gold-hi', '--gold-deep', '--paper', '--paper-2', '--muted'];
   for (const v of vars) root.style.removeProperty(v);
   root.style.removeProperty('color-scheme');
   if (s.theme === 'custom') {
-    const light = lum(s.customBg) > 0.55;
+    const light = mode === 'light';
+    // the chosen colour, made light enough (or dark enough) for the mode
+    const bgLum = lum(s.customBg);
+    const bgc = light ? (bgLum > 0.55 ? s.customBg : mix(s.customBg, '#ffffff', 0.82)) : (bgLum > 0.55 ? mix(s.customBg, '#000000', 0.7) : s.customBg);
     const set = (k: string, v: string) => root.style.setProperty(k, v);
-    set('--wood-0', mix(s.customBg, light ? '#ffffff' : '#000000', light ? 0.1 : 0.62));
-    set('--wood-1', mix(s.customBg, light ? '#ffffff' : '#000000', light ? 0.45 : 0.4));
-    set('--wood-2', s.customBg);
-    set('--wood-3', mix(s.customBg, light ? '#000000' : '#ffffff', 0.25));
+    set('--wood-0', mix(bgc, light ? '#ffffff' : '#000000', light ? 0.1 : 0.62));
+    set('--wood-1', mix(bgc, light ? '#ffffff' : '#000000', light ? 0.45 : 0.4));
+    set('--wood-2', bgc);
+    set('--wood-3', mix(bgc, light ? '#000000' : '#ffffff', 0.25));
     set('--gold', s.customAccent);
     set('--gold-hi', mix(s.customAccent, '#ffffff', 0.6));
     set('--gold-deep', mix(s.customAccent, '#000000', 0.3));
     if (light) {
-      set('--paper', '#2c1d10'); set('--paper-2', '#4a3826'); set('--muted', mix(s.customBg, '#000000', 0.55));
+      set('--paper', '#2c1d10'); set('--paper-2', '#4a3826'); set('--muted', mix(bgc, '#000000', 0.55));
       set('--gold-hi', mix(s.customAccent, '#000000', 0.15)); set('--gold', mix(s.customAccent, '#000000', 0.25));
       set('color-scheme', 'light');
-    } else set('--muted', mix(s.customBg, '#ffffff', 0.6));
+    } else set('--muted', mix(bgc, '#ffffff', 0.6));
   }
+  if (mode === 'light') root.style.setProperty('color-scheme', 'light');
+  // the browser's bar colour follows the look
+  const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (bar) bar.content = getComputedStyle(root).getPropertyValue('--wood-1').trim() || '#2b1a10';
   const f = TITLE_FONTS.find((x) => x.id === s.titleFont) ?? TITLE_FONTS[0];
   root.style.setProperty('--font-display', f.css);
   root.classList.toggle('no-sparkles', !s.sparkles);
