@@ -109,24 +109,31 @@ const PROMPT = 'This is a black and white line drawing from a coloring book. The
 async function aiExtend(full: HTMLCanvasElement, keep: { x: number; y: number; w: number; h: number }, signal?: AbortSignal): Promise<HTMLImageElement | null> {
   const provider = prefs.get('imgProvider', 'claude') as string;
   const key = prefs.get('imgKey.' + provider, '');
-  if (!key || (provider !== 'openai' && provider !== 'gemini')) return null;
+  const viaServer = provider === 'server' || (provider !== 'gemini' && !key && (await import('./aiserver').then((m) => m.serverReady())));
+  if (!viaServer && (!key || (provider !== 'openai' && provider !== 'gemini'))) return null;
   // a smaller copy for the service (portrait 1024×1536 or landscape 1536×1024)
   const portrait = full.height >= full.width;
   const W = portrait ? 1024 : 1536, H = portrait ? 1536 : 1024;
   const small = document.createElement('canvas'); small.width = W; small.height = H;
   const sx = small.getContext('2d')!; sx.fillStyle = '#fff'; sx.fillRect(0, 0, W, H); sx.drawImage(full, 0, 0, W, H);
   let b64 = '';
-  if (provider === 'openai') {
+  if (viaServer || provider === 'openai') {
     const mask = document.createElement('canvas'); mask.width = W; mask.height = H;
     const mx = mask.getContext('2d')!; mx.fillStyle = '#000';
     const kx = W / full.width, ky = H / full.height;
     mx.fillRect(keep.x * kx, keep.y * ky, keep.w * kx, keep.h * ky); // opaque = keep, transparent = draw here
+    if (viaServer) {
+      const { serverEdit } = await import('./aiserver');
+      const b = (c: HTMLCanvasElement) => c.toDataURL('image/png').split(',')[1];
+      try { b64 = await serverEdit(PROMPT, b(small), b(mask), `${W}x${H}`, signal); } catch (e) { if ((e as Error).name === 'AbortError') throw e; return null; }
+    } else {
     const fd = new FormData();
     fd.append('model', 'gpt-image-1'); fd.append('prompt', PROMPT); fd.append('size', `${W}x${H}`);
     fd.append('image', await blobOf(small), 'page.png'); fd.append('mask', await blobOf(mask), 'mask.png');
     const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', signal, headers: { Authorization: `Bearer ${key}` }, body: fd });
     const j = await r.json(); if (!r.ok) return null;
     b64 = j.data?.[0]?.b64_json ?? '';
+    }
   } else {
     const data = small.toDataURL('image/png').split(',')[1];
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(key)}`, {
@@ -144,5 +151,6 @@ async function aiExtend(full: HTMLCanvasElement, keep: { x: number; y: number; w
 /** Is an image key set, so the AI option can be offered? */
 export function aiMarginsAvailable(): boolean {
   const provider = prefs.get('imgProvider', 'claude') as string;
+  if (provider === 'server') return true;
   return (provider === 'openai' || provider === 'gemini') && !!prefs.get('imgKey.' + provider, '');
 }

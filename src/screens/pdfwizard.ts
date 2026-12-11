@@ -50,17 +50,19 @@ function wizardScreen(el: HTMLElement, files: File[], preferred?: Category) {
     h('option', { value: 'ai' }, 'להשלים את הקווים בשוליים בעזרת AI')) as HTMLSelectElement;
   marg.value = prefs.get('marginMode', 'off');
   const aiProv = h('select', { class: 'field', id: 'pdf-aiprov' },
+    h('option', { value: 'server' }, 'OpenAI דרך השרת שלי (בלי מפתח במכשיר)'),
     h('option', { value: 'openai' }, 'OpenAI gpt-image'), h('option', { value: 'gemini' }, 'Google Gemini')) as HTMLSelectElement;
   const aiKey = h('input', { class: 'field', type: 'password', id: 'pdf-aikey', autocomplete: 'off', placeholder: 'המפתח (API key)', dir: 'ltr' }) as HTMLInputElement;
   const aiRow = h('div', {}, h('label', { for: 'pdf-aiprov', class: 'set-label' }, 'שירות ה-AI (המפתח נשמר רק במכשיר הזה)'), aiProv, aiKey);
   const syncAi = () => {
     const p = prefs.get<string>('imgProvider', 'claude');
-    aiProv.value = p === 'gemini' ? 'gemini' : 'openai';
+    aiProv.value = p === 'gemini' || p === 'openai' ? p : 'server';
     aiKey.value = prefs.get('imgKey.' + aiProv.value, '');
+    aiKey.hidden = aiProv.value === 'server';
     aiRow.hidden = marg.value !== 'ai';
   };
   marg.addEventListener('change', () => { prefs.set('marginMode', marg.value); syncAi(); });
-  aiProv.addEventListener('change', () => { prefs.set('imgProvider', aiProv.value); aiKey.value = prefs.get('imgKey.' + aiProv.value, ''); });
+  aiProv.addEventListener('change', () => { prefs.set('imgProvider', aiProv.value); aiKey.value = prefs.get('imgKey.' + aiProv.value, ''); aiKey.hidden = aiProv.value === 'server'; });
   aiKey.addEventListener('input', () => { prefs.set('imgProvider', aiProv.value); prefs.set('imgKey.' + aiProv.value, aiKey.value.trim()); });
   syncAi();
   catSel.addEventListener('change', () => { newCat.hidden = catSel.value !== '__new'; if (!newCat.hidden) newCat.focus(); });
@@ -145,7 +147,10 @@ function wizardScreen(el: HTMLElement, files: File[], preferred?: Category) {
     } else cat = (await store.categories()).find((c) => c.id === catSel.value);
     if (!cat) return;
     if (!kinds.includes('coloring')) { toast('סמני לפחות דף צביעה אחד'); return; }
-    if (marg.value === 'ai' && !aiKey.value.trim()) { toast('כדי להשלים בעזרת AI צריך מפתח של OpenAI או Gemini'); aiKey.focus(); return; }
+    if (marg.value === 'ai' && aiProv.value === 'server') {
+      const { serverReady } = await import('../app/aiserver');
+      if (!(await serverReady())) { toast('כדי להשלים בעזרת AI דרך השרת צריך להיכנס לחשבון (בהגדרות)'); return; }
+    } else if (marg.value === 'ai' && !aiKey.value.trim()) { toast('כדי להשלים בעזרת AI צריך מפתח של OpenAI או Gemini'); aiKey.focus(); return; }
     stop = true;
     go1.disabled = true;
     const { startPdfJob } = await import('../app/jobs');

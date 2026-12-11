@@ -71,8 +71,25 @@ async function claudeSampler(): Promise<Sample | null> {
   const key = prefs.get('imgKey.anthropic', '');
   if (prov === 'anthropic' && key) return anthropicSample(key);
   if (prov === 'claude') { const s = await useCap<Sample>('sample'); if (s) return s; if (key) return anthropicSample(key); }
+  if (await usesServer()) return serverSample;
   return null;
 }
+
+/**
+ * OpenAI through her own server: chosen by name, or automatically when there
+ * is no Claude here (the installed app) and she is signed in.
+ */
+async function usesServer(): Promise<boolean> {
+  const prov = prefs.get<Provider>('imgProvider', 'claude');
+  if (prov !== 'server' && prov !== 'claude') return false;
+  if (prov === 'claude' && (prefs.get('imgKey.anthropic', '') || (await useCap<Sample>('sample')))) return false;
+  const { serverReady } = await import('./aiserver');
+  return serverReady();
+}
+const serverSample: Sample = async (input, opts = {}) => {
+  const { serverText } = await import('./aiserver');
+  return { text: await serverText(input, opts.signal) };
+};
 async function sampler(): Promise<Sample> {
   const s = await claudeSampler();
   if (!s) throw new Error('אין חיבור לקלוד כאן. אפשר להוסיף מפתח Anthropic, או לבחור "ציור מובנה" שעובד בלי אינטרנט');
@@ -112,6 +129,7 @@ export async function drawsLocally(): Promise<boolean> {
   const prov = prefs.get<Provider>('imgProvider', 'claude');
   if (prov === 'local') return true;
   if ((prov === 'openai' || prov === 'gemini') && prefs.get('imgKey.' + prov, '')) return false;
+  if (await usesServer()) return false;
   return !(await claudeSampler());
 }
 
@@ -280,9 +298,10 @@ export interface MakeOpts { level: Level; colors: number; style?: ArtStyle; sign
 export async function makePage(bookId: string, idea: string, title: string, o: MakeOpts): Promise<PageRec> {
   const provider = prefs.get<Provider>('imgProvider', 'claude');
   let fill: HTMLCanvasElement, palette: string[];
-  if ((provider === 'openai' || provider === 'gemini') && prefs.get('imgKey.' + provider, '')) {
-    o.progress?.(provider === 'openai' ? 'OpenAI מצייר…' : 'Gemini מצייר…');
-    fill = await rasterFromApi(provider, idea, o.level, o.colors, o.signal, o.style);
+  const viaServer = await usesServer();
+  if (viaServer || ((provider === 'openai' || provider === 'gemini') && prefs.get('imgKey.' + provider, ''))) {
+    o.progress?.(provider === 'gemini' && !viaServer ? 'Gemini מצייר…' : 'OpenAI מצייר…');
+    fill = await rasterFromApi(viaServer ? 'server' : provider as 'openai' | 'gemini', idea, o.level, o.colors, o.signal, o.style);
     o.progress?.('מסדרת קווים, אזורים ומספרים…');
     palette = quantize(fill, o.colors);
   } else if (await drawsLocally()) {
@@ -330,7 +349,7 @@ export async function savePages(target: { bookId: string } | { title: string; co
 }
 
 // ---------------- optional image APIs (her own key, kept only on this device) ----------------
-export type Provider = 'claude' | 'anthropic' | 'local' | 'openai' | 'gemini';
+export type Provider = 'claude' | 'anthropic' | 'local' | 'openai' | 'gemini' | 'server';
 
 function imagePrompt(idea: string, level: Level, colors: number, style?: ArtStyle): string {
   return `An original color-by-number illustration for a coloring book: ${idea}. ${styleOf(style).prompt} ` +
@@ -338,11 +357,14 @@ function imagePrompt(idea: string, level: Level, colors: number, style?: ArtStyl
     `${level === 1 ? 'Few large simple shapes.' : level === 2 ? 'A moderate number of medium shapes.' : 'Many small detailed shapes.'} Portrait page, full composition.`;
 }
 
-async function rasterFromApi(provider: 'openai' | 'gemini', idea: string, level: Level, colors: number, signal?: AbortSignal, style?: ArtStyle): Promise<HTMLCanvasElement> {
+async function rasterFromApi(provider: 'openai' | 'gemini' | 'server', idea: string, level: Level, colors: number, signal?: AbortSignal, style?: ArtStyle): Promise<HTMLCanvasElement> {
   const key = prefs.get('imgKey.' + provider, '');
   let b64 = '';
   try {
-    if (provider === 'openai') {
+    if (provider === 'server') {
+      const { serverImage } = await import('./aiserver');
+      b64 = await serverImage(imagePrompt(idea, level, colors, style), '1024x1536', signal);
+    } else if (provider === 'openai') {
       const r = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST', signal, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({ model: 'gpt-image-1', prompt: imagePrompt(idea, level, colors, style), size: '1024x1536', n: 1 }),
@@ -362,7 +384,7 @@ async function rasterFromApi(provider: 'openai' | 'gemini', idea: string, level:
     }
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    if ((e as { he?: boolean }).he) throw e;
+    if ((e as { he?: boolean }).he || provider === 'server') throw e;
     throw new Error('אין גישה לשירות התמונות מכאן. אפשר לחזור ליצירה עם קלוד בהגדרות.');
   }
   if (!b64) throw new Error('השירות לא החזיר תמונה. ננסה שוב?');
