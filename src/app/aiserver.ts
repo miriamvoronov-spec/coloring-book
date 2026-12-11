@@ -52,3 +52,10 @@ export async function serverEdit(prompt: string, image: string, mask: string, si
 export async function serverText(prompt: string, signal?: AbortSignal): Promise<string> {
   return (await call<{ text: string }>({ action: 'text', prompt }, signal)).text;
 }
+/** Ask for one JSON object (the server turns on OpenAI's JSON mode). */
+export async function serverJson<T>(prompt: string, signal?: AbortSignal): Promise<T> {
+  const t = (await call<{ text: string }>({ action: 'text', prompt, json: true }, signal)).text;
+  const m = t.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('OpenAI לא החזיר תשובה מסודרת. ננסה שוב?');
+  return JSON.parse(m[0]) as T;
+}

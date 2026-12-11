@@ -42,4 +42,8 @@ export function mountPlayer(): void {
   music.subscribe(() => void paint());
   void paint();
   resumeOnFirstTap();
+  // music, sounds and an animation from OpenAI, made by themselves in the background
+  const auto = () => void import('../app/aigen').then((m) => m.autoCreate());
+  setTimeout(auto, 15000);
+  addEventListener('online', auto);
 }

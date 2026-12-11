@@ -216,6 +216,54 @@ export function settingsScreen(el: HTMLElement) {
   ownPick.addEventListener('change', async () => { const fs = [...(ownPick.files ?? [])]; ownPick.value = ''; if (fs.length) { await addOwnTracks(chSel.value as Channel, fs); toast('השירים נוספו לערוץ'); void renderOwn(); } });
   void renderOwn();
 
+  // ----- made by OpenAI (through her server; no key on the device) -----
+  const aiIdea = h('input', { class: 'field', id: 'set-ai-idea', maxlength: 200, dir: 'auto', placeholder: 'רשות: איך זה צריך להישמע או להיראות, למשל "קופסת נגינה בטירה מושלגת"' }) as HTMLInputElement;
+  const aiStatus = h('p', { class: 'set-label', role: 'status' });
+  const aiList = h('ul', { class: 'own-list' });
+  const renderAi = async () => {
+    const { aiTracks, removeAiTrack } = await import('../ui/music');
+    const ch = chSel.value as Channel;
+    const list = await aiTracks(ch);
+    aiList.replaceChildren(...list.map((f, i) => h('li', {}, h('span', { dir: 'auto' }, '♪ ' + f.name.replace(/\.[^.]+$/, '')),
+      h('button', { class: 'icon-btn icon-btn--sm', type: 'button', 'aria-label': 'הסרה', onclick: async () => { await removeAiTrack(ch, i); void renderAi(); } }, '×'))));
+    if (!list.length) aiList.append(h('li', { class: 'muted' }, 'עוד אין בערוץ הזה מוזיקה מ-OpenAI.'));
+  };
+  chSel.addEventListener('change', () => void renderAi());
+  void renderAi();
+  let aiBusy = false;
+  const aiJob = (label: string, job: (m: typeof import('../app/aigen')) => Promise<string>) => {
+    const b = h('button', { class: 'btn', type: 'button' }, label);
+    b.addEventListener('click', async () => {
+      if (aiBusy) { toast('OpenAI עוד עובד על הבקשה הקודמת'); return; }
+      aiBusy = true; unlockAudio();
+      try {
+        const { serverReady } = await import('../app/aiserver');
+        if (!(await serverReady())) throw new Error('כדי ליצור עם OpenAI צריך להיכנס לחשבון');
+        aiStatus.textContent = 'OpenAI יוצר… זה לוקח בערך חצי דקה';
+        aiStatus.textContent = await job(await import('../app/aigen'));
+      } catch (e) { aiStatus.textContent = (e as Error).message && /[א-ת]/.test((e as Error).message) ? (e as Error).message : 'משהו השתבש. ננסה שוב?'; }
+      finally { aiBusy = false; }
+    });
+    return b;
+  };
+  const animPreview = h('div', { class: 'ai-anim-preview' });
+  let stopPreview = () => {};
+  const showAnim = async (m: typeof import('../app/aigen')) => { stopPreview(); const spec = await m.finishAnimation(); if (spec) stopPreview = m.playAnimation(spec, animPreview); };
+  void import('../app/aigen').then(showAnim);
+  const aiAuto = toggle('ליצור לבד ברקע כשמחוברים (פעם אחת: אנימציה, צלילים ו-2 שירים לכל ערוץ)', prefs.get('aiAuto', true), (v) => { prefs.set('aiAuto', v); if (v) void import('../app/aigen').then((m) => m.autoCreate()); });
+  const aiCard = h('div', {},
+    h('p', { class: 'set-label' }, 'OpenAI כותב תווים, צלילים ותנועה, והאפליקציה מנגנת ומנפישה אותם. הכול נשמר במכשיר. המפתח נמצא רק בשרת.'),
+    aiAuto,
+    h('label', { for: 'set-ai-idea', class: 'set-label' }, 'רעיון'), aiIdea,
+    h('div', { class: 'form__actions' },
+      aiJob('🎵 3 שירים חדשים לערוץ', async (m) => { const ch = chSel.value as Channel; const n = await m.composeMusic(ch, 3, aiIdea.value.trim(), (i) => { aiStatus.textContent = `OpenAI מלחין שיר ${i + 1} מתוך 3…`; }); void renderAi(); return `${n} שירים חדשים נוספו לערוץ ✓ (מתנגנים אחרי 10 השירים המובנים)`; }),
+      aiJob('📄 צליל דפדוף חדש', async (m) => { await m.designSound('flip', aiIdea.value.trim()); paperFlip('own'); return 'צליל הדפדוף החדש נבחר ✓'; }),
+      aiJob('✨ צליל ניצוצות חדש', async (m) => { await m.designSound('sparkle', aiIdea.value.trim()); chime('ai'); return 'צליל הניצוצות החדש נבחר ✓'; }),
+      aiJob('🎉 צליל סיום דף', async (m) => { await m.designSound('finish', aiIdea.value.trim()); (await import('../ui/sound')).finishSound(); return 'הצליל יתנגן כשמסיימים דף ✓'; }),
+      aiJob('🎬 אנימציית סיום חדשה', async (m) => { await m.designAnimation(aiIdea.value.trim()); await showAnim(m); return 'האנימציה תופיע כשמסיימים דף ✓'; })),
+    animPreview, aiStatus,
+    h('h3', { class: 'idea__h' }, 'מוזיקה מ-OpenAI בערוץ הזה'), aiList);
+
   // ----- logo and the daily line -----
   const logos = h('div', { class: 'logo-grid', role: 'radiogroup', 'aria-label': 'לוגו' });
   const curLogo = prefs.get('logoStyle', 'palettebook');
@@ -300,6 +348,7 @@ export function settingsScreen(el: HTMLElement) {
         h('p', { class: 'set-label' }, 'הנגן הקטן בפינה: ניגון, השתקה, הבא וּווליום. המוזיקה מתחילה רק אחרי נגיעה ראשונה, וזוכרת את הבחירה האחרונה.'),
         h('h3', { class: 'idea__h' }, 'שירים משלך לערוץ הזה'), ownList,
         h('button', { class: 'btn', type: 'button', onclick: () => ownPick.click() }, '＋ הוספת שירים מהמכשיר'), ownPick),
+      section('🤖 יצירה עם OpenAI: מוזיקה, צלילים ואנימציה', aiCard),
       section('קסם וצלילים',
         toggle('צלילי דפדוף וניצוצות קול', s.sounds, (v) => saveSettings({ sounds: v })),
         h('p', { class: 'set-label' }, 'צליל הדפדוף (לחיצה משמיעה אותו)'),

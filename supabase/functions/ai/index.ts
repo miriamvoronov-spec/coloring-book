@@ -10,7 +10,7 @@
  * Actions (POST JSON):
  *   { action: 'image', prompt, size? }                  → { b64 }
  *   { action: 'edit',  prompt, image, mask?, size? }    → { b64 }   (image/mask: base64 PNG)
- *   { action: 'text',  prompt }                         → { text }
+ *   { action: 'text',  prompt, json? }                  → { text }   (json: answer is one JSON object)
  *   { action: 'status' }                                → { ok, images, texts, limits }
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -29,7 +29,7 @@ const IMAGE_MODEL = () => env('OPENAI_IMAGE_MODEL', 'gpt-image-1');
 const TEXT_MODEL = () => env('OPENAI_TEXT_MODEL', 'gpt-5-mini');
 const LIMITS = () => ({ images: Number(env('AI_DAILY_IMAGES', '30')), texts: Number(env('AI_DAILY_TEXTS', '200')) });
 const SIZES = new Set(['1024x1024', '1024x1536', '1536x1024', 'auto']);
-const MAX_PROMPT = 4000;
+const MAX_PROMPT = 8000;
 const MAX_IMAGE_B64 = 12 * 1024 * 1024;
 
 Deno.serve(async (req) => {
@@ -74,7 +74,11 @@ Deno.serve(async (req) => {
     if (action === 'text') {
       const r = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: TEXT_MODEL(), input: prompt }),
+        body: JSON.stringify({
+          model: TEXT_MODEL(), input: prompt,
+          ...(/^(gpt-5|o\d)/.test(TEXT_MODEL()) ? { reasoning: { effort: 'low' } } : {}),
+          ...(body.json ? { text: { format: { type: 'json_object' } } } : {}),
+        }),
       });
       const j = await r.json();
       if (!r.ok) return openaiFail(r.status, j);

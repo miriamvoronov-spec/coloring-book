@@ -97,12 +97,14 @@ export const SPARKLE_SOUNDS: { id: string; name: string }[] = [
   { id: 'musicbox', name: 'תיבת נגינה' },
   { id: 'fairy', name: 'אבק פיות' },
   { id: 'glass', name: 'פעמון זכוכית' },
+  { id: 'ai', name: '✨ צליל ש-OpenAI עיצב' },
   { id: 'off', name: 'בלי צליל' },
 ];
 
 /** The sparkle sound (opening a book, the splash), in the style she picked. */
 export function chime(style = prefs.get('sparkleSound', 'chime')): void {
   if (!ac || !soundOn.get() || style === 'off') return;
+  if (style === 'ai') { void playStored('ai-sound-sparkle', 0.8).then((ok) => { if (!ok) chime('chime'); }); return; }
   const now = ac.currentTime;
   const note = (f: number, t: number, len: number, vol: number, type: OscillatorType = 'sine', partial = 0) => {
     const o = ac!.createOscillator(); o.type = type; o.frequency.value = f;
@@ -117,3 +119,23 @@ export function chime(style = prefs.get('sparkleSound', 'chime')): void {
   if (style === 'glass') { note(1760, now, 2.2, 0.08, 'sine', 2.76); note(2637, now + 0.12, 1.8, 0.05, 'sine', 2.76); return; }
   [1318.5, 1567.98, 2093, 2637].forEach((f, i) => note(f, now + i * 0.07, 1.1, 0.08));
 }
+
+/** A sound OpenAI designed (kept on the device). False when there is none yet. */
+async function playStored(key: string, vol: number): Promise<boolean> {
+  if (!ac) return false;
+  let p = decoded.get(key);
+  if (!p) {
+    p = (async () => { try { const b = await store.kv<Blob>(key); return b && ac ? await ac.decodeAudioData(await b.arrayBuffer()) : null; } catch { return null; } })();
+    decoded.set(key, p);
+  }
+  const buf = await p;
+  if (!buf || !ac) { decoded.delete(key); return false; }
+  const src = ac.createBufferSource(); src.buffer = buf;
+  const g = ac.createGain(); g.gain.value = vol;
+  src.connect(g).connect(ac.destination); src.start();
+  return true;
+}
+/** The fanfare for a finished page, if OpenAI made one. */
+export function finishSound(): void { if (ac && soundOn.get()) void playStored('ai-sound-finish', 0.8); }
+/** Forget decoded copies after a new sound was made. */
+export function forgetSound(key: string): void { decoded.delete(key); }
