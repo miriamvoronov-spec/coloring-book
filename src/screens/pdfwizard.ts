@@ -113,17 +113,25 @@ function wizardScreen(el: HTMLElement, files: File[], preferred?: Category) {
       });
       tiles.push(tile); grid.append(tile);
     }
-    for (let i = 0; i < n && !stop; i++) {
-      try {
-        const c = await renderPage(doc, i + 1, 220);
-        kinds[i] = pdfFile || n > 2 ? guessKind(i, n, c) : 'coloring';
-        c.className = 'wiz__img';
-        tiles[i].querySelector('.wiz__thumb')!.replaceChildren(c);
-      } catch (e) { console.error(e); }
-      paintTile(tiles[i], kinds[i]);
-      setBar((i + 1) / n); refreshCounts();
-      if (i === 0) go1.disabled = false;
-    }
+    // a few pages at a time: the pictures are decoded in the background meanwhile
+    let nextIdx = 0, done = 0;
+    const d = doc;
+    const lane = async () => {
+      while (!stop && nextIdx < n) {
+        const i = nextIdx++;
+        try {
+          const c = await renderPage(d, i + 1, 220);
+          if (stop) return;
+          kinds[i] = pdfFile || n > 2 ? guessKind(i, n, c) : 'coloring';
+          c.className = 'wiz__img';
+          tiles[i].querySelector('.wiz__thumb')!.replaceChildren(c);
+        } catch (e) { console.error(e); }
+        paintTile(tiles[i], kinds[i]);
+        setBar(++done / n); refreshCounts();
+        go1.disabled = false;
+      }
+    };
+    await Promise.all([lane(), lane()]);
     if (!stop) status.textContent = `${n} עמודים מוכנים לבדיקה.`;
   })();
 
