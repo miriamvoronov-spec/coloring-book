@@ -26,7 +26,7 @@ function chunk(type: string, data: Uint8Array): Uint8Array {
 }
 
 /** Encode RGBA pixels (alpha ignored) as an 8-bit palette PNG. */
-export function encodePalettePng(px: Uint8ClampedArray, w: number, h: number): Blob {
+export function encodePalettePng(px: Uint8ClampedArray, w: number, h: number, level: 6 | 9 = 6): Blob {
   // 1. count colours on a 15-bit grid
   const hist = new Uint32Array(32768);
   const key = (i: number) => ((px[i] >> 3) << 10) | ((px[i + 1] >> 3) << 5) | (px[i + 2] >> 3);
@@ -60,7 +60,7 @@ export function encodePalettePng(px: Uint8ClampedArray, w: number, h: number): B
   dv.setUint32(0, w); dv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 3;
   const plte = new Uint8Array(pal.length * 3); pal.forEach((p, j) => plte.set(p, j * 3));
   const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const parts = [sig, chunk('IHDR', ihdr), chunk('PLTE', plte), chunk('IDAT', zlibSync(raw, { level: 9 })), chunk('IEND', new Uint8Array(0))];
+  const parts = [sig, chunk('IHDR', ihdr), chunk('PLTE', plte), chunk('IDAT', zlibSync(raw, { level })), chunk('IEND', new Uint8Array(0))];
   return new Blob(parts as BlobPart[], { type: 'image/png' });
 }
 
