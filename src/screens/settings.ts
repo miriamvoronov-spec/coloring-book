@@ -274,7 +274,7 @@ export function settingsScreen(el: HTMLElement) {
   }
 
   el.append(h('main', { class: 'settings' },
-    appBar({ title: 'הגדרות', back: { label: 'חזרה לספרייה', to: () => go(categoriesScreen, 'back') }, settings: false }),
+    appBar({ title: 'הגדרות ❤️', back: { label: 'חזרה לספרייה', to: () => go(categoriesScreen, 'back') }, settings: false }),
     h('div', { class: 'settings__body' },
       hello,
       section('איך לקרוא לך?', h('label', { for: 'set-name', class: 'set-label' }, 'השם יופיע בברכה לפי השעה: בוקר, צהריים, ערב ולילה'), name,
