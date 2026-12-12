@@ -146,9 +146,9 @@ export function settingsScreen(el: HTMLElement) {
     onclick: showNextWish,
   }, ' ', wish, h('small', { 'aria-hidden': 'true' }, ' ↻'));
   const plain = h('p', { class: 'set-hello' });
+  let showWish = prefs.get<boolean>('showSettingsWish', true);
+  hello.hidden = !prefs.get('showGreeting', true);
   const refreshGreetingLayout = () => {
-    hello.hidden = !prefs.get('showGreeting', true);
-    const showWish = prefs.get('showSettingsWish', true);
     const row = showWish ? cycle : plain;
     row.prepend(salutation);
     hello.replaceChildren(row);
@@ -327,6 +327,7 @@ export function settingsScreen(el: HTMLElement) {
     logos.append(b);
   }
   const linePreview = h('p', { class: 'set-label line-preview' }, '“' + dailyLine() + '”');
+  linePreview.hidden = !prefs.get('showLine', true);
   const lineSet = radios('סוג המשפט היומי', LINE_SETS.map((x) => [x.id, x.name] as [string, string]), prefs.get('lineSet', 'sweet'), (v) => { prefs.set('lineSet', v); linePreview.textContent = '“' + dailyLine(new Date(), v) + '”'; });
 
   // ----- toolbar and books -----
@@ -377,10 +378,13 @@ export function settingsScreen(el: HTMLElement) {
     appBar({ title: 'הגדרות', back: { label: 'חזרה לספרייה', to: () => go(categoriesScreen, 'back') }, settings: false }),
     h('div', { class: 'settings__body' },
       hello,
+      toggle('להציג את המשפט ליד הברכה בהגדרות', showWish, (v) => {
+        showWish = v;
+        refreshGreetingLayout();
+        prefs.set('showSettingsWish', v);
+      }),
       section('איך לקרוא לך?', h('label', { for: 'set-name', class: 'set-label' }, 'השם יופיע בברכה לפי השעה: בוקר, צהריים, ערב ולילה'), name,
-        toggle('להציג ברכה לפי השעה', prefs.get('showGreeting', true), (v) => { prefs.set('showGreeting', v); refreshGreetingLayout(); }),
-        toggle('להציג משפט מתחלף בהגדרות', prefs.get('showSettingsWish', true), (v) => { prefs.set('showSettingsWish', v); refreshGreetingLayout(); }),
-        toggle('להציג משפט חמוד שמתחלף כל יום', prefs.get('showLine', true), (v) => prefs.set('showLine', v))),
+        toggle('להציג ברכה לפי השעה', prefs.get('showGreeting', true), (v) => { hello.hidden = !v; prefs.set('showGreeting', v); })),
       section('🌗 מצב בהיר או כהה', h('p', { class: 'set-label' }, 'בהיר, כהה, או לפי ההגדרה של הטאבלט'),
         radios('מצב בהיר או כהה', MODES, s.mode, (v) => saveSettings({ mode: v as ModeId }))),
       section('עיצוב האפליקציה', themes, custom),
@@ -389,7 +393,12 @@ export function settingsScreen(el: HTMLElement) {
       section('✒️ הכתב של שם האפליקציה', appFonts),
       section('📚 הכתב של שמות החוברות', h('p', { class: 'set-label' }, 'על הכריכה, השדרה ובראש הדף'), bookFonts),
       section('✨ לוגו', logos),
-      section('💬 המשפט היומי', h('p', { class: 'set-label' }, 'איזה סוג משפטים יופיע במסך הפתיחה. המשפט מתחלף כל יום.'), lineSet, linePreview),
+      section('💬 המשפט היומי',
+        toggle('להציג את המשפט היומי בפתיחה ובספרייה', !linePreview.hidden, (v) => {
+          linePreview.hidden = !v;
+          prefs.set('showLine', v);
+        }),
+        h('p', { class: 'set-label' }, 'איזה סוג משפטים יופיע במסך הפתיחה. המשפט מתחלף כל יום.'), lineSet, linePreview),
       section('גופן הכותרות', fonts),
       section('📏 גודל החוברת והדף', sizesCard()),
       section('📖 פינות מעוגלות בדף', h('p', { class: 'set-label' }, 'באיזה צד של הדף הפינות מעוגלות, כמו חוברת אמיתית'),
