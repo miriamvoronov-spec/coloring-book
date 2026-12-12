@@ -73,8 +73,32 @@ function radios(name: string, opts: [string, string][], value: string, set: (v: 
 
 export function settingsScreen(el: HTMLElement) {
   const s = settings();
-  const hello = h('p', { class: 'set-hello' }, `${greetingIcon()} ${greeting()}`);
-  const refreshHello = () => { hello.textContent = `${greetingIcon()} ${greeting()}`; };
+  const wishes = [
+    'פרפר קטן מחכה שתבחרי לו צבע 🦋',
+    'איזה צבע יש לחיוך שלך היום? 🎨',
+    'היום מותר לצבוע את השמש בוורוד 🌸',
+    'כוכב קטן שמר לך מקום בדף ✨',
+    'גם לעננים מגיע קצת סגול ☁️',
+    'יש לך דקה לצבוע חלום? 🌙',
+  ];
+  const wish = h('small', { 'aria-live': 'polite' });
+  let index = prefs.get('settingsWishIndex', 0);
+  const showNextWish = () => {
+    if (!wishes[index]) index = 0;
+    wish.textContent = wishes[index];
+    index = (index + 1) % wishes.length;
+    prefs.set('settingsWishIndex', index);
+  };
+  showNextWish();
+  const salutation = h('span');
+  const hello = h('button', {
+    class: 'set-hello', type: 'button', title: 'לחצי למשפט הבא',
+    style: 'background: none; border: 0; padding: 0 .2em; min-height: 44px; width: 100%; touch-action: manipulation',
+    onclick: showNextWish,
+  }, salutation, ' ', wish, h('small', { 'aria-hidden': 'true' }, ' ↻'));
+  hello.hidden = !prefs.get('showGreeting', true);
+  const refreshHello = () => { salutation.textContent = `${greetingIcon()} ${greeting()}!`; };
+  refreshHello();
 
   const name = h('input', { class: 'field', id: 'set-name', value: s.name, placeholder: 'השם שלך', maxlength: 30, autocomplete: 'given-name' }) as HTMLInputElement;
   name.addEventListener('input', () => { saveSettings({ name: name.value.trim() }); refreshHello(); });
