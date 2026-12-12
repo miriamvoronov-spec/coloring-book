@@ -4,7 +4,8 @@ import { bioOn, bioName } from '../app/biolock';
 import { DEVICE_HE, deviceKind, resetSizes, setSizes, sizes } from '../app/sizes';
 /** Settings: her name (for the greeting), the app's look, sounds and sparkles, about. */
 import { go } from '../app/app';
-import { applySettings, CORNER_STYLES, dailyLine, greeting, greetingIcon, LINE_SETS, saveSettings, settings, THEMES, TITLE_FONTS, SCRIPT_FONTS, BOOK_FONTS } from '../app/settings';
+import { applySettings, CORNER_STYLES, MODES, dailyLine, greeting, greetingIcon, LINE_SETS, saveSettings, settings, THEMES, TITLE_FONTS, SCRIPT_FONTS, BOOK_FONTS } from '../app/settings';
+import type { ModeId } from '../app/settings';
 import { ALL_TOOLS, DEFAULT_TOOLS, type ToolName } from '../coloring/brushes';
 import { LOGO_STYLES, logoMark } from '../ui/logo';
 import { chime, FLIP_SOUNDS, paperFlip, setOwnFlip, SPARKLE_SOUNDS, unlockAudio } from '../ui/sound';
@@ -165,7 +166,7 @@ export function settingsScreen(el: HTMLElement) {
   const angle = radios('כיוון השילוב', [['160', 'אלכסון'], ['180', 'מלמעלה למטה'], ['90', 'מצד לצד'], ['135', 'אלכסון הפוך']], String(prefs.get('bgAngle', 160)), (v) => { prefs.set('bgAngle', Number(v)); applySettings(); paintPrev(); });
   const resetLook = h('button', { class: 'btn btn--ghost', type: 'button' }, '↺ חזרה לברירת המחדל');
   resetLook.addEventListener('click', () => {
-    for (const k of ['bgBlend', 'bgAngle', 'theme', 'customBg', 'customAccent', 'titleFont', 'appFont', 'bookFont', 'logoStyle', 'corners']) prefs.del(k);
+    for (const k of ['bgBlend', 'bgAngle', 'theme', 'mode', 'customBg', 'customAccent', 'titleFont', 'appFont', 'bookFont', 'logoStyle', 'corners']) prefs.del(k);
     applySettings(); toast('העיצוב חזר לברירת המחדל'); go(settingsScreen, 'none');
   });
   renderBlend();
@@ -279,6 +280,8 @@ export function settingsScreen(el: HTMLElement) {
       section('איך לקרוא לך?', h('label', { for: 'set-name', class: 'set-label' }, 'השם יופיע בברכה לפי השעה: בוקר, צהריים, ערב ולילה'), name,
         toggle('להציג ברכה לפי השעה', prefs.get('showGreeting', true), (v) => { prefs.set('showGreeting', v); hello.hidden = !v; }),
         toggle('להציג משפט חמוד שמתחלף כל יום', prefs.get('showLine', true), (v) => prefs.set('showLine', v))),
+      section('🌗 מצב בהיר או כהה', h('p', { class: 'set-label' }, 'בהיר, כהה, או לפי ההגדרה של הטאבלט'),
+        radios('מצב בהיר או כהה', MODES, s.mode, (v) => saveSettings({ mode: v as ModeId }))),
       section('עיצוב האפליקציה', themes, custom),
       section('🌈 רקע משילוב צבעים', h('p', { class: 'set-label' }, 'שני צבעים או יותר שמתמזגים זה בזה לרקע של כל האפליקציה'), blendPrev, blendBox,
         h('div', { class: 'form__actions' }, addCol), angle),
