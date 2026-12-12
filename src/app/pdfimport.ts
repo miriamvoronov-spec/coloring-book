@@ -11,6 +11,7 @@ import { store, uid } from './store';
 import { MAX_SIDE } from './importer';
 import type { BookMeta, Category, Label, LegendEntry, PageRec } from './types';
 import { rgbToHex } from './raster';
+import { drawScan, scanIndex } from './pdfscan';
 
 /* minimal typing of the parts of pdf.js we use */
 interface Viewport { width: number; height: number }
@@ -39,19 +40,45 @@ function loadPdfJs(): Promise<PdfJs> {
 }
 
 /** Open a PDF File without reading it all into memory. */
-export async function openPdf(file: File): Promise<PdfDoc> {
+export async function openPdf(file: File, fast = true): Promise<PdfDoc> {
   const pdfjs = await loadPdfJs();
   const first = new Uint8Array(await file.slice(0, Math.min(file.size, 1 << 16)).arrayBuffer());
   const transport = new pdfjs.PDFDataRangeTransport(file.size, first);
   transport.requestDataRange = (begin: number, end: number) => {
     void file.slice(begin, end).arrayBuffer().then((b) => transport.onDataRange(begin, new Uint8Array(b)));
   };
+  let doc: PdfDoc;
   try {
-    return await pdfjs.getDocument({ range: transport, length: file.size, disableAutoFetch: true, disableStream: true, rangeChunkSize: 1 << 20, isEvalSupported: false }).promise;
+    doc = await pdfjs.getDocument({ range: transport, length: file.size, disableAutoFetch: true, disableStream: true, rangeChunkSize: 1 << 20, isEvalSupported: false }).promise;
   } catch (e) {
     console.error(e);
     throw new Error('לא הצלחתי לפתוח את ה-PDF. אולי הוא מוגן בסיסמה או פגום.');
   }
+  // scanned books: every page is one JPEG, which the browser opens many times faster than pdf.js
+  const scans = fast && typeof createImageBitmap === 'function' ? await scanIndex(file, doc.numPages) : null;
+  if (!scans) return doc;
+  return {
+    numPages: doc.numPages,
+    async getPage(n: number): Promise<PdfPage> {
+      const s = scans[n - 1];
+      if (!s) return doc.getPage(n);
+      return {
+        getViewport: ({ scale }) => ({ width: s.w * scale, height: s.h * scale }),
+        render: (o) => {
+          // a page with something stamped over the picture: thumbnails skip it, full pages come from pdf.js
+          if (s.extras && Math.max(o.viewport.width, o.viewport.height) > 400) {
+            return { promise: doc.getPage(n).then((p) => {
+              const vp = p.getViewport({ scale: o.viewport.width / p.getViewport({ scale: 1 }).width });
+              return p.render({ ...o, viewport: vp }).promise.finally(() => p.cleanup());
+            }) };
+          }
+          return { promise: drawScan(file, s, o.canvasContext, o.viewport.width / s.w) };
+        },
+        cleanup: () => { /* nothing kept */ },
+      };
+    },
+    destroy: () => doc.destroy(),
+  };
 }
 
 /** Pictures (PNG, JPG…) of a book's pages, read like a PDF so the same wizard and import work for them.
@@ -292,21 +319,31 @@ export async function importPdfBook(doc: PdfDoc, plan: PdfBookPlan, progress: (m
   const pages: PageRec[] = [];
   let cover = '#7a3f22';
   const todo = plan.kinds.map((k, i) => [k, i] as const).filter(([k]) => k !== 'skip' && k !== 'solution');
-  for (let j = 0; j < todo.length; j++) {
-    if (signal?.aborted) throw new Error('הייבוא בוטל');
-    const [kind, i] = todo[j];
-    progress(`מעבדת עמוד ${j + 1} מתוך ${todo.length}…`, j / todo.length);
-    if (kind === 'cover' || kind === 'back') {
-      const c = await renderPage(doc, i + 1, 1600);
-      if (kind === 'cover') cover = edgeColor(c);
-      pages.push(await coverFromPdf(bookId, c, kind));
+  const sideOf = (k: PdfKind) => (k === 'cover' || k === 'back' ? 1600 : MAX_SIDE);
+  // the next page is read while this one is cleaned, so the two overlap
+  let next: Promise<HTMLCanvasElement> | null = todo.length ? renderPage(doc, todo[0][1] + 1, sideOf(todo[0][0])) : null;
+  let saving: Promise<unknown> = Promise.resolve();
+  try {
+    for (let j = 0; j < todo.length; j++) {
+      if (signal?.aborted) throw new Error('הייבוא בוטל');
+      const kind = todo[j][0];
+      progress(`מעבדת עמוד ${j + 1} מתוך ${todo.length}…`, j / todo.length);
+      const c = await next!;
+      next = j + 1 < todo.length ? renderPage(doc, todo[j + 1][1] + 1, sideOf(todo[j + 1][0])) : null;
+      next?.catch(() => {});
+      let page: PageRec;
+      if (kind === 'cover' || kind === 'back') {
+        if (kind === 'cover') cover = edgeColor(c);
+        page = await coverFromPdf(bookId, c, kind);
+      } else page = await coloringFromPdf(bookId, c, plan.margins ?? 'off', signal);
       c.width = 0;
-    } else {
-      const c = await renderPage(doc, i + 1, MAX_SIDE);
-      pages.push(await coloringFromPdf(bookId, c, plan.margins ?? 'off', signal));
-      c.width = 0;
+      pages.push(page);
+      await saving;
+      saving = store.putPage(page);
     }
-    await store.putPage(pages[pages.length - 1]);
+    await saving;
+  } finally {
+    void next?.then((c) => { c.width = 0; }, () => {});
   }
   if (!pages.some((p) => p.kind === 'coloring')) throw new Error('לא סומנו דפי צביעה');
   pages.sort((a, b) => (a.kind === 'cover' ? -1 : a.kind === 'back' ? 1 : 0) - (b.kind === 'cover' ? -1 : b.kind === 'back' ? 1 : 0));
