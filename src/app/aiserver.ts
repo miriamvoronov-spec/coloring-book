@@ -1,9 +1,17 @@
 /**
- * OpenAI through her own Supabase server (the "ai" Edge Function in
- * supabase/functions/ai). The OpenAI key is a server secret: the app only
- * sends the signed-in person's session, never a key.
+ * OpenAI through her own server: a Cloudflare Worker (cloudflare/ai-worker.js),
+ * or the Supabase Edge Function (supabase/functions/ai) when no Worker address
+ * is set. The OpenAI key is a server secret: the app only sends the signed-in
+ * person's session, never a key.
  */
 import { cloudConfig, session } from './cloud';
+import { prefs } from './store';
+
+/** Her Cloudflare Worker's address, once it exists (it is not a secret). */
+const AI_WORKER_URL = '';
+const env = import.meta.env as Record<string, string | undefined>;
+export function aiUrl(): string { return prefs.get<string>('aiUrl', '') || env.VITE_AI_URL || AI_WORKER_URL; }
+export function setAiUrl(u: string): void { prefs.set('aiUrl', u.trim().replace(/\/+$/, '')); }
 
 const HE: Record<string, string> = {
   signin: 'כדי לצייר עם OpenAI צריך להיכנס לחשבון (בהגדרות)',
@@ -28,7 +36,7 @@ async function call<T>(body: Record<string, unknown>, signal?: AbortSignal): Pro
   if (!cfg || !s) throw new Error(HE.signin);
   let r: Response;
   try {
-    r = await fetch(`${cfg.url}/functions/v1/ai`, {
+    r = await fetch(aiUrl() || `${cfg.url}/functions/v1/ai`, {
       method: 'POST', signal,
       headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: `Bearer ${s.access_token}` },
       body: JSON.stringify(body),
@@ -37,7 +45,7 @@ async function call<T>(body: Record<string, unknown>, signal?: AbortSignal): Pro
     if ((e as Error).name === 'AbortError') throw e;
     throw new Error('אין חיבור לשרת כרגע. היצירה צריכה רשת');
   }
-  if (r.status === 404) throw new Error('השרת עוד לא מוכן לציור (צריך להעלות את הפונקציה ai ל-Supabase)');
+  if (r.status === 404) throw new Error('השרת עוד לא מוכן לציור (צריך להגדיר את השרת של Cloudflare)');
   const j = await r.json().catch(() => ({})) as T & { error?: string };
   if (!r.ok) throw Object.assign(new Error(HE[j.error ?? ''] ?? 'השרת החזיר שגיאה. ננסה שוב?'), { he: true });
   return j;

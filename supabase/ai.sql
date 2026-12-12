@@ -29,3 +29,13 @@ begin
 end $$;
 revoke all on function public.ai_count(uuid, text) from public, anon, authenticated;
 grant execute on function public.ai_count(uuid, text) to service_role;
+
+-- The same counter for the Cloudflare Worker, which calls it with the person's own session.
+create or replace function public.ai_count_me(p_kind text) returns int
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  return public.ai_count(auth.uid(), case when p_kind = 'images' then 'images' else 'texts' end);
+end $$;
+revoke all on function public.ai_count_me(text) from public, anon;
+grant execute on function public.ai_count_me(text) to authenticated;

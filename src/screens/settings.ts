@@ -251,8 +251,12 @@ export function settingsScreen(el: HTMLElement) {
   const showAnim = async (m: typeof import('../app/aigen')) => { stopPreview(); const spec = await m.finishAnimation(); if (spec) stopPreview = m.playAnimation(spec, animPreview); };
   void import('../app/aigen').then(showAnim);
   const aiAuto = toggle('ליצור לבד ברקע כשמחוברים (פעם אחת: אנימציה, צלילים ו-2 שירים לכל ערוץ)', prefs.get('aiAuto', true), (v) => { prefs.set('aiAuto', v); if (v) void import('../app/aigen').then((m) => m.autoCreate()); });
+  const aiUrlField = h('input', { class: 'field', id: 'set-ai-url', type: 'url', dir: 'ltr', placeholder: 'https://coloring-ai.….workers.dev' }) as HTMLInputElement;
+  void import('../app/aiserver').then((m) => { aiUrlField.value = m.aiUrl(); });
+  aiUrlField.addEventListener('change', async () => { (await import('../app/aiserver')).setAiUrl(aiUrlField.value); toast('כתובת השרת נשמרה'); });
   const aiCard = h('div', {},
     h('p', { class: 'set-label' }, 'OpenAI כותב תווים, צלילים ותנועה, והאפליקציה מנגנת ומנפישה אותם. הכול נשמר במכשיר. המפתח נמצא רק בשרת.'),
+    h('label', { for: 'set-ai-url', class: 'set-label' }, 'כתובת השרת ב-Cloudflare (Worker)'), aiUrlField,
     aiAuto,
     h('label', { for: 'set-ai-idea', class: 'set-label' }, 'רעיון'), aiIdea,
     h('div', { class: 'form__actions' },
