@@ -1093,3 +1093,7 @@ body:has(.settings) .player { display: none; }
 .ai-anim-preview { position: relative; width: min(220px, 60vw); aspect-ratio: 1; margin: 8px auto; border-radius: 16px; background: radial-gradient(circle, rgba(255,240,200,.18), rgba(0,0,0,.12)); }
 .ai-anim-preview:empty { display: none; }
 @media (prefers-reduced-motion: reduce) { .ai-anim { display: none; } }
+.ai-free__out { display: grid; gap: 10px; }
+.ai-free__img { width: 100%; max-width: 420px; margin: 0 auto; border-radius: 10px; display: block; }
+.ai-free__audio { width: 100%; }
+.ai-free__text { white-space: pre-wrap; line-height: 1.6; background: rgba(0,0,0,.18); padding: 12px; border-radius: 12px; margin: 0; }

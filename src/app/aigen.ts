@@ -204,8 +204,8 @@ export async function aiSound(kind: SoundKind): Promise<Blob | undefined> { retu
 const SHAPES = ['circle', 'ellipse', 'rect', 'star', 'heart', 'path'] as const;
 const EASE = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'] as const;
 const PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]{1,2000}$/;
-const ANIM_PROMPT = (what: string) => `You are a motion designer. Design a short looping celebration animation: ${what}.
-It plays over a finished coloring page, on a 400x400 canvas with a transparent background. Magical, warm, gold and jewel colours.
+const ANIM_PROMPT = (what: string) => `You are a motion designer. Design a short looping animation: ${what}.
+It may play over a finished coloring page, on a 400x400 canvas with a transparent background. Magical, warm, gold and jewel colours.
 Answer with one JSON object only, in this exact shape:
 {"duration": seconds 1-8, "shapes": [{"type": "circle"|"ellipse"|"rect"|"star"|"heart"|"path", "x": 0-400, "y": 0-400, "size": 2-200,
   "d": SVG path data (only for "path", drawn around 0,0), "fill": "#rrggbb", "stroke": "#rrggbb" or null, "strokeWidth": 0-10,
@@ -285,3 +285,65 @@ export async function autoCreate(): Promise<void> {
     for (const ch of ['fairy', 'focus', 'playful'] as const) await once('music.' + ch, () => composeMusic(ch, 2));
   } finally { autoRunning = false; }
 }
+
+// ───────── a free request: anything she writes ─────────
+export type FreeKind = 'page' | 'image' | 'music' | 'sound' | 'animation' | 'answer';
+export type FreeResult =
+  | { kind: 'page'; title: string; idea: string }
+  | { kind: 'image'; title: string; blob: Blob }
+  | { kind: 'music'; title: string; blob: Blob; channel: 'focus' | 'fairy' | 'playful' }
+  | { kind: 'sound'; title: string; blob: Blob }
+  | { kind: 'animation'; title: string; spec: AnimSpec }
+  | { kind: 'answer'; title: string; text: string };
+
+const ROUTE_PROMPT = (ask: string) => `A person using a coloring-book app wrote this request (it may be in Hebrew): """${ask.slice(0, 1500)}"""
+Decide what she wants made, and answer with one JSON object only:
+{"kind": "page" (a numbered coloring page to color) | "image" (a finished picture) | "music" (a piece of music) | "sound" (a short sound effect) | "animation" (a short animation) | "answer" (words: ideas, names, a story, advice),
+ "title": a short Hebrew title for the result,
+ "idea": a clear English description of exactly what to make, with every detail she asked for,
+ "channel": for music only, "focus" (calm) | "fairy" (magical, orchestral) | "playful" (light and cheerful),
+ "answer": for "answer" only, the full answer in Hebrew}
+If she asks for a drawing or picture to color, choose "page".`;
+
+/** Anything she asks for: OpenAI decides what it is, then makes it. */
+export async function freeRequest(ask: string, onStep?: (m: string) => void, signal?: AbortSignal): Promise<FreeResult> {
+  onStep?.('OpenAI קורא את הבקשה…');
+  const r = await serverJson<Record<string, unknown>>(ROUTE_PROMPT(ask), signal);
+  const kind = pick(r.kind, ['page', 'image', 'music', 'sound', 'animation', 'answer'] as const, 'answer');
+  const title = str(r.title, 80, 'מ-OpenAI');
+  const idea = str(r.idea, 1500, ask);
+  if (kind === 'answer') return { kind, title, text: str(r.answer, 6000, '') || 'לא התקבלה תשובה. ננסה לנסח אחרת?' };
+  if (kind === 'page') return { kind, title, idea };
+  if (kind === 'image') {
+    onStep?.('OpenAI מצייר…');
+    const { serverImage } = await import('./aiserver');
+    const b64 = await serverImage(idea, '1024x1536', signal);
+    if (!b64) throw new Error('השירות לא החזיר תמונה. ננסה שוב?');
+    return { kind, title, blob: await (await fetch('data:image/png;base64,' + b64)).blob() };
+  }
+  if (kind === 'music') {
+    const channel = pick(r.channel, ['focus', 'fairy', 'playful'] as const, 'fairy');
+    onStep?.('OpenAI מלחין…');
+    const spec = await serverJson<Record<string, unknown>>(MUSIC_PROMPT(MOODS[channel], idea), signal);
+    onStep?.('מנגנת את התווים…');
+    const m = await renderMusic(spec);
+    return { kind, title, blob: m.blob, channel };
+  }
+  if (kind === 'sound') {
+    onStep?.('OpenAI מעצב צליל…');
+    return { kind, title, blob: await renderSound(await serverJson<Record<string, unknown>>(SOUND_PROMPT(idea), signal)) };
+  }
+  onStep?.('OpenAI מעצב אנימציה…');
+  const spec = await serverJson<AnimSpec>(ANIM_PROMPT(idea), signal);
+  if (!Array.isArray(spec.shapes) || !spec.shapes.length) throw new Error('האנימציה שהתקבלה ריקה. ננסה שוב?');
+  return { kind, title, spec };
+}
+
+/** Keep a sound she made as one of the app's sounds. */
+export async function useSoundAs(blob: Blob, kind: SoundKind): Promise<void> {
+  if (kind === 'flip') { const { setOwnFlip } = await import('../ui/sound'); await setOwnFlip(blob); return; }
+  await store.setKv('ai-sound-' + kind, blob);
+  (await import('../ui/sound')).forgetSound('ai-sound-' + kind);
+  if (kind === 'sparkle') prefs.set('sparkleSound', 'ai');
+}
+export async function useAnimation(spec: AnimSpec): Promise<void> { await store.setKv('ai-anim-finish', spec); }

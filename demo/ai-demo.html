@@ -43,6 +43,15 @@
   <p class="note">זה דמו בלי חיבור ל-OpenAI ובלי מפתח. "התשובות" הן דוגמאות קבועות, אבל הציור, המוזיקה, הצלילים והאנימציה נוצרים בקוד האמיתי של האפליקציה.</p>
 
   <section class="card">
+    <h2>✨ בקשה חופשית</h2>
+    <p class="note" style="text-align:start">כותבים כל דבר, ו-OpenAI מבין לבד אם זה דף צביעה, שיר, צליל, אנימציה או תשובה.</p>
+    <textarea id="free" dir="auto" placeholder='למשל: "שיר ערש עם נבל", "צליל של פעמון קסם", "אנימציה של פרפרים זהובים", "דף צביעה של חתול אופה", "רעיונות לחוברת על חורף"'></textarea>
+    <div class="row"><button class="btn gold" id="free-go" type="button">✨ צרי לי</button></div>
+    <p class="status" id="free-status" role="status"></p>
+    <div id="free-out" style="display:grid;gap:12px"></div>
+  </section>
+
+  <section class="card">
     <h2>📄 דף צביעה מרעיון</h2>
     <textarea id="idea" dir="auto" placeholder="מה היית רוצה שאצייר? למשל: ינשוף קוסם על ענף עם ירח"></textarea>
     <div class="row"><button class="btn gold" id="page-go" type="button">✨ צור דף</button></div>

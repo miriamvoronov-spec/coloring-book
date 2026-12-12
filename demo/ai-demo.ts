@@ -138,3 +138,31 @@ $('#finish').addEventListener('click', async () => {
   void play(cache.get('finish')!);
   $('#fin-x').onclick = () => { s(); f.hidden = true; };
 });
+
+// ───── 3. a free request (in the demo, a few words decide what it is) ─────
+$('#free-go').addEventListener('click', async () => {
+  const ask = ($('#free') as HTMLTextAreaElement).value.trim();
+  const st = $('#free-status'), out = $('#free-out');
+  if (!ask) { ($('#free') as HTMLTextAreaElement).focus(); return; }
+  out.replaceChildren();
+  await fakeOpenAI(st, 'קורא את הבקשה');
+  const has = (...w: string[]) => w.some((x) => ask.includes(x));
+  const audio = (b: Blob) => { const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(b); a.style.width = '100%'; out.append(a); void a.play().catch(() => {}); };
+  if (has('שיר', 'מוזיק', 'מנגינ', 'ערש')) {
+    await fakeOpenAI(st, 'מלחין'); st.textContent = 'מנגנת את התווים…';
+    audio((await renderMusic(MUSIC)).blob); st.textContent = '✓ שיר חדש. באפליקציה יש כפתור "➕ להוסיף לנגן"';
+  } else if (has('צליל', 'סאונד', 'פעמון')) {
+    await fakeOpenAI(st, 'מעצב צליל');
+    audio(await renderSound(SOUNDS.sparkle as Record<string, unknown>)); st.textContent = '✓ צליל חדש. באפליקציה בוחרים: לדפדוף, לניצוצות או לסיום';
+  } else if (has('אנימצ', 'תנועה', 'מונפש')) {
+    await fakeOpenAI(st, 'מעצב אנימציה');
+    const box = document.createElement('div'); box.id = 'anim-box'; box.style.position = 'relative'; out.append(box); playAnimation(ANIM, box);
+    st.textContent = '✓ אנימציה חדשה. באפליקציה יש כפתור "🎬 לאנימציית הסיום"';
+  } else if (has('דף', 'צביע', 'צייר', 'ציור')) {
+    ($('#idea') as HTMLTextAreaElement).value = ask; st.textContent = 'זה דף צביעה, מציירת אותו בחלק הבא ⬇'; $('#page-go').click(); $('#page-go').scrollIntoView({ behavior: 'smooth' });
+  } else {
+    const p = document.createElement('p'); p.style.cssText = 'white-space:pre-wrap;background:rgba(0,0,0,.2);padding:12px;border-radius:12px;margin:0';
+    p.textContent = 'הנה כמה רעיונות (בדמו זו תשובה קבועה):\n1. ינשוף קוסם בספרייה עתיקה\n2. כפר כיפות שלג עם פנסים\n3. חתול אופה עוגת כוכבים\n4. רכבת קסומה בין עננים\n5. גן פרחים בתוך קופסת נגינה';
+    out.append(p); st.textContent = '✓ תשובה';
+  }
+});
