@@ -80,25 +80,97 @@ export function settingsScreen(el: HTMLElement) {
     'כוכב קטן שמר לך מקום בדף ✨',
     'גם לעננים מגיע קצת סגול ☁️',
     'יש לך דקה לצבוע חלום? 🌙',
+    'איזה צבע היית נותנת לריח של עוגיות? 🍪',
+    'הירח ביקש פיג׳מה עם נקודות 🌙',
+    'שבלול קטן מחפש צבע חדש לבית שלו 🐌',
+    'למי תציירי היום זר פרחים? 💐',
+    'טיפה של טורקיז ויש לך ים שלם 🌊',
+    'מה דעתך על תות בצבע לילך? 🍓',
+    'הקשת השאירה לך לבחור את הצבע השמיני 🌈',
+    'חתלתול אחד התיישב בדיוק על הצבע שרצית 🐈',
+    'היום יש לפרחים מסיבת תחפושות 🌷',
+    'איזה צבע עושה לך שקט בלב? 🫧',
+    'בכיס של הענן מסתתרת קשת 🌦️',
+    'דבורה קטנה המליצה על צהוב דבש 🐝',
+    'אולי נוסיף נמשים לירח? 🌝',
+    'הדף הזה חיכה במיוחד לך 📖',
+    'אם לחלום שלך היו כנפיים, באיזה צבע הן היו? 🪽',
+    'היום גם הקקטוס פורח לכבודך 🌵',
+    'כוס תה, דף פתוח ורגע משלך 🍵',
+    'איזה צבע היית בוחרת לדלת של פיה? 🧚',
+    'הים שלח לך צדף עם סוד קטן 🐚',
+    'יש מקום לעוד כוכב בשמיים שלך ⭐',
+    'הסנאי החביא בלוט זהוב בין העלים 🐿️',
+    'היום נצבע בקצב שלך 🎶',
+    'מה לובשת נסיכה ביום חופש? 👗',
+    'ענן של צמר גפן מחפש קצת ורוד 🍭',
+    'הנה רגע קטן ששייך רק לך 🌼',
+    'איזה צבע יש לצחוק מתגלגל? 😄',
+    'הדרקון הקטן מעדיף להפריח בועות 🐉',
+    'אפשר לצבוע יער שלם בגוונים של סתיו 🍂',
+    'חיפושית אחת ביקשה נקודות בצורת לב 🐞',
+    'באיזה צבע מתחיל הבוקר שלך? ☀️',
+    'דג זהב קטן חולם להיות בצבע מנגו 🐠',
+    'הכוכבים כבר הדליקו לך את האור ✨',
+    'גם דקה אחת של צביעה נחשבת 🎨',
+    'היום יש שלג בטעם וניל 🍦',
+    'איזה צבע היית שולחת לחברה במעטפה? 💌',
+    'שועל קטן טבל את קצה הזנב בצבע 🦊',
+    'פרח אחד יכול להתחיל גינה שלמה 🌻',
+    'מה מסתתר מאחורי הדלת הכחולה? 🗝️',
+    'היום אפשר לבחור קודם את הצבע הכי אהוב עלייך 🖍️',
+    'ברבור קטן שט לו באגם של אור 🦢',
+    'אולי נצייר לילה עם שני ירחים? 🌌',
+    'יש פרפרים בבטן של הפרח הראשון 🦋',
+    'איזה צבע מזכיר לך חיבוק? 🧸',
+    'העמוד הבא הוא התחלה של הרפתקה 📚',
   ];
   const wish = h('small', { 'aria-live': 'polite' });
-  let index = prefs.get('settingsWishIndex', 0);
-  const showNextWish = () => {
-    if (!wishes[index]) index = 0;
-    wish.textContent = wishes[index];
-    index = (index + 1) % wishes.length;
-    prefs.set('settingsWishIndex', index);
+  // Map local calendar dates to whole days even across daylight-saving changes.
+  const refreshWish = () => {
+    const now = new Date();
+    const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
+    const offset = prefs.get<number>('settingsWishOffset', 0);
+    wish.textContent = wishes[(day + offset) % wishes.length];
   };
-  showNextWish();
+  const showNextWish = () => {
+    const offset = prefs.get<number>('settingsWishOffset', 0);
+    prefs.set('settingsWishOffset', (offset + 1) % wishes.length);
+    refreshWish();
+  };
   const salutation = h('span');
-  const hello = h('button', {
+  const hello = h('div');
+  const cycle = h('button', {
     class: 'set-hello', type: 'button', title: 'לחצי למשפט הבא',
     style: 'background: none; border: 0; padding: 0 .2em; min-height: 44px; width: 100%; touch-action: manipulation',
     onclick: showNextWish,
-  }, salutation, ' ', wish, h('small', { 'aria-hidden': 'true' }, ' ↻'));
+  }, ' ', wish, h('small', { 'aria-hidden': 'true' }, ' ↻'));
+  const plain = h('p', { class: 'set-hello' });
+  let showWish = prefs.get<boolean>('showSettingsWish', true);
   hello.hidden = !prefs.get('showGreeting', true);
+  const refreshGreetingLayout = () => {
+    const row = showWish ? cycle : plain;
+    row.prepend(salutation);
+    hello.replaceChildren(row);
+    if (showWish) refreshWish();
+  };
+  refreshGreetingLayout();
   const refreshHello = () => { salutation.textContent = `${greetingIcon()} ${greeting()}!`; };
   refreshHello();
+  let midnight: number;
+  const scheduleRefresh = () => {
+    window.clearTimeout(midnight);
+    const tomorrow = new Date();
+    tomorrow.setHours(24, 0, 0, 0);
+    midnight = window.setTimeout(refreshDate, tomorrow.getTime() - Date.now());
+  };
+  function refreshDate() {
+    refreshHello();
+    refreshWish();
+    scheduleRefresh();
+  }
+  scheduleRefresh();
+  document.addEventListener('visibilitychange', refreshDate);
 
   const name = h('input', { class: 'field', id: 'set-name', value: s.name, placeholder: 'השם שלך', maxlength: 30, autocomplete: 'given-name' }) as HTMLInputElement;
   name.addEventListener('input', () => { saveSettings({ name: name.value.trim() }); refreshHello(); });
@@ -255,6 +327,7 @@ export function settingsScreen(el: HTMLElement) {
     logos.append(b);
   }
   const linePreview = h('p', { class: 'set-label line-preview' }, '“' + dailyLine() + '”');
+  linePreview.hidden = !prefs.get('showLine', true);
   const lineSet = radios('סוג המשפט היומי', LINE_SETS.map((x) => [x.id, x.name] as [string, string]), prefs.get('lineSet', 'sweet'), (v) => { prefs.set('lineSet', v); linePreview.textContent = '“' + dailyLine(new Date(), v) + '”'; });
 
   // ----- toolbar and books -----
@@ -302,12 +375,20 @@ export function settingsScreen(el: HTMLElement) {
   }
 
   el.append(h('main', { class: 'settings' },
-    appBar({ title: 'הגדרות ❤️', back: { label: 'חזרה לספרייה', to: () => go(categoriesScreen, 'back') }, settings: false }),
+    appBar({ title: 'הגדרות', back: { label: 'חזרה לספרייה', to: () => go(categoriesScreen, 'back') }, settings: false }),
     h('div', { class: 'settings__body' },
       hello,
       section('איך לקרוא לך?', h('label', { for: 'set-name', class: 'set-label' }, 'השם יופיע בברכה לפי השעה: בוקר, צהריים, ערב ולילה'), name,
-        toggle('להציג ברכה לפי השעה', prefs.get('showGreeting', true), (v) => { prefs.set('showGreeting', v); hello.hidden = !v; }),
-        toggle('להציג משפט חמוד שמתחלף כל יום', prefs.get('showLine', true), (v) => prefs.set('showLine', v))),
+        toggle('להציג ברכה לפי השעה', prefs.get('showGreeting', true), (v) => { hello.hidden = !v; prefs.set('showGreeting', v); }),
+        toggle('להציג את המשפט ליד הברכה בהגדרות', showWish, (v) => {
+          showWish = v;
+          refreshGreetingLayout();
+          prefs.set('showSettingsWish', v);
+        }),
+        toggle('להציג את המשפט היומי בפתיחה ובספרייה', !linePreview.hidden, (v) => {
+          linePreview.hidden = !v;
+          prefs.set('showLine', v);
+        })),
       section('🌗 מצב בהיר או כהה', h('p', { class: 'set-label' }, 'בהיר, כהה, או לפי ההגדרה של הטאבלט'),
         radios('מצב בהיר או כהה', MODES, s.mode, (v) => saveSettings({ mode: v as ModeId }))),
       section('עיצוב האפליקציה', themes, custom),
@@ -316,7 +397,8 @@ export function settingsScreen(el: HTMLElement) {
       section('✒️ הכתב של שם האפליקציה', appFonts),
       section('📚 הכתב של שמות החוברות', h('p', { class: 'set-label' }, 'על הכריכה, השדרה ובראש הדף'), bookFonts),
       section('✨ לוגו', logos),
-      section('💬 המשפט היומי', h('p', { class: 'set-label' }, 'איזה סוג משפטים יופיע במסך הפתיחה. המשפט מתחלף כל יום.'), lineSet, linePreview),
+      section('💬 המשפט היומי',
+        h('p', { class: 'set-label' }, 'איזה סוג משפטים יופיע במסך הפתיחה. המשפט מתחלף כל יום.'), lineSet, linePreview),
       section('גופן הכותרות', fonts),
       section('📏 גודל החוברת והדף', sizesCard()),
       section('📖 פינות מעוגלות בדף', h('p', { class: 'set-label' }, 'באיזה צד של הדף הפינות מעוגלות, כמו חוברת אמיתית'),
@@ -352,7 +434,11 @@ export function settingsScreen(el: HTMLElement) {
       section('אודות', h('p', { class: 'set-about' }, "Miriam's Coloring Books. החוברות והצביעה נשמרות רק במכשיר הזה.")),
     )));
   const onLeave = () => toast('ההגדרות נשמרו');
-  return () => { if (name.value.trim() !== s.name) onLeave(); };
+  return () => {
+    window.clearTimeout(midnight);
+    document.removeEventListener('visibilitychange', refreshDate);
+    if (name.value.trim() !== s.name) onLeave();
+  };
 }
 
 /** Settings for creating books, shown inside "החוברות האישיות שלי". */
