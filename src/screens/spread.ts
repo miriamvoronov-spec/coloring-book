@@ -99,7 +99,7 @@ export class SpreadView {
     // two pages plus the binding around them
     // how big the open book appears is her choice for this kind of screen (settings → sizes)
     const k = sizes().book / 100;
-    const ratio = Math.max(.92, Math.min(.98, this.aspect));
+    const ratio = Number.isFinite(this.aspect) && this.aspect > 0 ? this.aspect : 210 / 297;
     let ph = maxH * k / 1.13, pw = ph * ratio;
     if (pw * 2 > maxW * k / 1.1) { pw = (maxW * k / 1.1) / 2; ph = pw / ratio; }
     this.tome.style.setProperty('--pw', pw + 'px');
