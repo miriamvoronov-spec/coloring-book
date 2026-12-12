@@ -81,10 +81,7 @@ export function settingsScreen(el: HTMLElement) {
     'גם לעננים מגיע קצת סגול ☁️',
     'יש לך דקה לצבוע חלום? 🌙',
   ];
-  const wish = h('button', {
-    type: 'button', title: 'לחצי למשפט הבא', 'aria-live': 'polite',
-    style: 'background: none; border: 0; padding: 0 .2em; min-height: 44px; max-width: 100%; font-size: smaller',
-  });
+  const wish = h('small', { 'aria-live': 'polite' });
   let index = prefs.get('settingsWishIndex', 0);
   const showNextWish = () => {
     if (!wishes[index]) index = 0;
@@ -93,9 +90,12 @@ export function settingsScreen(el: HTMLElement) {
     prefs.set('settingsWishIndex', index);
   };
   showNextWish();
-  wish.addEventListener('click', showNextWish);
   const salutation = h('span');
-  const hello = h('p', { class: 'set-hello' }, salutation, ' ', wish);
+  const hello = h('button', {
+    class: 'set-hello', type: 'button', title: 'לחצי למשפט הבא',
+    style: 'background: none; border: 0; padding: 0 .2em; min-height: 44px; width: 100%; touch-action: manipulation',
+    onclick: showNextWish,
+  }, salutation, ' ', wish, h('small', { 'aria-hidden': 'true' }, ' ↻'));
   hello.hidden = !prefs.get('showGreeting', true);
   const refreshHello = () => { salutation.textContent = `${greetingIcon()} ${greeting()}!`; };
   refreshHello();
