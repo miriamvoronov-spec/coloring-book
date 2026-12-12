@@ -41,6 +41,10 @@ export async function showFinished(pg: PageRec, paint: Blob | null, title: strin
     h('p', { class: 'fin__sub', dir: 'auto' }, title));
   document.body.append(wrap);
   requestAnimationFrame(() => wrap.classList.add('is-in'));
+  // the celebration OpenAI designed, and its fanfare (when they were made)
+  let stopAnim = () => {};
+  void import('../app/aigen').then(async (m) => { const spec = await m.finishAnimation(); if (spec && wrap.isConnected) stopAnim = m.playAnimation(spec, wrap); });
+  void import('./sound').then((m) => m.finishSound());
   // a few sparkles follow the brush across the sheet
   const timers: number[] = [];
   for (let i = 0; i < 7; i++) {
@@ -51,6 +55,7 @@ export async function showFinished(pg: PageRec, paint: Blob | null, title: strin
   }
   const close = () => {
     timers.forEach(clearTimeout);
+    stopAnim();
     removeEventListener('keydown', onKey);
     wrap.classList.remove('is-in');
     setTimeout(() => { wrap.remove(); urls.forEach((u) => URL.revokeObjectURL(u)); }, 450);

@@ -1086,3 +1086,14 @@ body:has(.settings) .player { display: none; }
 :root[data-mode="light"] .job__bar, :root[data-mode="light"] .job-pill__bar { background: rgba(70,40,15,.12); }
 :root[data-mode="light"] .fin { background: radial-gradient(120% 90% at 50% 30%, rgba(255,250,238,.97), rgba(233,220,194,.98)); }
 :root[data-mode="light"] .btn--ghost { color: var(--paper); border-color: var(--edge); }
+
+/* animations designed by OpenAI (src/app/aigen.ts) */
+.ai-anim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.fin .ai-anim { position: fixed; }
+.ai-anim-preview { position: relative; width: min(220px, 60vw); aspect-ratio: 1; margin: 8px auto; border-radius: 16px; background: radial-gradient(circle, rgba(255,240,200,.18), rgba(0,0,0,.12)); }
+.ai-anim-preview:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .ai-anim { display: none; } }
+.ai-free__out { display: grid; gap: 10px; }
+.ai-free__img { width: 100%; max-width: 420px; margin: 0 auto; border-radius: 10px; display: block; }
+.ai-free__audio { width: 100%; }
+.ai-free__text { white-space: pre-wrap; line-height: 1.6; background: rgba(0,0,0,.18); padding: 12px; border-radius: 12px; margin: 0; }

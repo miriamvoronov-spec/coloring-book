@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>דמו: יצירה עם OpenAI</title>
+<meta name="claude:search" content="A demo of creating with OpenAI in a coloring book app, with no real connection. You type an idea and get a numbered coloring page with a colour key and a solution, and you can play sample music, sounds and a star animation. Warm wood and gold look, in Hebrew, right to left.">
+<style>
+  :root { --wood: #3b2a1e; --gold: #e8b94e; --paper: #fffaf0; --ink: #f6ead2; color-scheme: only dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", Arial, sans-serif; color: var(--ink); background: radial-gradient(120% 80% at 50% 0%, #5a3d28, #22160e 70%); min-height: 100vh; padding: 16px; }
+  main { max-width: 760px; margin: 0 auto; display: grid; gap: 16px; }
+  h1 { font-size: 1.5rem; color: var(--gold); text-align: center; margin: 8px 0 0; }
+  .note { text-align: center; opacity: .8; margin: 0; font-size: .95rem; }
+  .card { background: linear-gradient(180deg, rgba(80,55,35,.9), rgba(55,38,24,.95)); border: 1px solid rgba(232,185,78,.35); border-radius: 20px; padding: 16px; display: grid; gap: 12px; }
+  .card h2 { margin: 0; color: var(--gold); font-size: 1.2rem; }
+  textarea { width: 100%; min-height: 72px; border-radius: 14px; border: 1px solid rgba(232,185,78,.4); background: rgba(0,0,0,.25); color: var(--ink); padding: 10px; font: inherit; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { min-height: 48px; padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(232,185,78,.5); background: rgba(255,255,255,.06); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .btn.gold { background: linear-gradient(180deg, #f3cf6b, #c9932c); color: #2b1a0c; border: 0; }
+  .btn:disabled { opacity: .5; }
+  .status { min-height: 1.4em; margin: 0; }
+  .busy::after { content: ''; display: inline-block; width: 14px; height: 14px; margin-inline-start: 8px; border: 2px solid var(--gold); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .page { width: 100%; max-width: 420px; margin: 0 auto; display: block; border-radius: 6px; background: var(--paper); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .page[hidden] { display: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,.25); padding: 4px 10px; border-radius: 999px; font-weight: 700; }
+  .legend i { width: 18px; height: 18px; border-radius: 4px; display: inline-block; border: 1px solid #0004; }
+  #anim-box { position: relative; width: min(260px, 70vw); aspect-ratio: 1; margin: 0 auto; border-radius: 18px; background: radial-gradient(circle, rgba(255,240,200,.15), rgba(0,0,0,.2)); }
+  .ai-anim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #fin { position: fixed; inset: 0; background: rgba(20,12,6,.92); display: grid; place-content: center; justify-items: center; gap: 12px; z-index: 10; }
+  #fin[hidden] { display: none; }
+  #fin-anim { position: fixed; inset: 0; pointer-events: none; }
+  #fin .sheet { width: min(300px, 70vw); aspect-ratio: 3/4; background: var(--paper); border-radius: 6px; display: grid; place-content: center; font-size: 5rem; box-shadow: 0 10px 40px #000a; }
+  #fin p { font-size: 2rem; color: var(--gold); margin: 0; font-weight: 800; }
+  #fin-x { position: fixed; top: 14px; inset-inline-start: 14px; width: 48px; height: 48px; border-radius: 50%; border: 0; font-size: 1.3rem; background: rgba(255,255,255,.15); color: #fff; z-index: 11; }
+</style>
+</head>
+<body>
+<main>
+  <h1>✨ דמו: יצירה עם OpenAI</h1>
+  <p class="note">זה דמו בלי חיבור ל-OpenAI ובלי מפתח. "התשובות" הן דוגמאות קבועות, אבל הציור, המוזיקה, הצלילים והאנימציה נוצרים בקוד האמיתי של האפליקציה.</p>
+
+  <section class="card">
+    <h2>✨ בקשה חופשית</h2>
+    <p class="note" style="text-align:start">כותבים כל דבר, ו-OpenAI מבין לבד אם זה דף צביעה, שיר, צליל, אנימציה או תשובה.</p>
+    <textarea id="free" dir="auto" placeholder='למשל: "שיר ערש עם נבל", "צליל של פעמון קסם", "אנימציה של פרפרים זהובים", "דף צביעה של חתול אופה", "רעיונות לחוברת על חורף"'></textarea>
+    <div class="row"><button class="btn gold" id="free-go" type="button">✨ צרי לי</button></div>
+    <p class="status" id="free-status" role="status"></p>
+    <div id="free-out" style="display:grid;gap:12px"></div>
+  </section>
+
+  <section class="card">
+    <h2>📄 דף צביעה מרעיון</h2>
+    <textarea id="idea" dir="auto" placeholder="מה היית רוצה שאצייר? למשל: ינשוף קוסם על ענף עם ירח"></textarea>
+    <div class="row"><button class="btn gold" id="page-go" type="button">✨ צור דף</button></div>
+    <p class="status" id="page-status" role="status"></p>
+    <div id="page-out" style="display:grid;gap:12px"></div>
+  </section>
+
+  <section class="card">
+    <h2>🤖 יצירה עם OpenAI: מוזיקה, צלילים ואנימציה</h2>
+    <p class="note" style="text-align:start">ככה זה נראה בהגדרות של האפליקציה. כדאי להגביר את הקול 🔊</p>
+    <div class="row">
+      <button class="btn" id="music" type="button">🎵 שיר חדש לערוץ "אגדה קסומה"</button>
+      <button class="btn" id="snd-flip" type="button">📄 צליל דפדוף חדש</button>
+      <button class="btn" id="snd-sparkle" type="button">✨ צליל ניצוצות חדש</button>
+      <button class="btn" id="snd-finish" type="button">🎉 צליל סיום דף</button>
+      <button class="btn" id="anim" type="button">🎬 אנימציית סיום חדשה</button>
+    </div>
+    <div id="anim-box"></div>
+    <p class="status" id="ai-status" role="status"></p>
+  </section>
+
+  <section class="card">
+    <h2>✅ ככה זה נראה כשמסיימים דף</h2>
+    <div class="row"><button class="btn gold" id="finish" type="button">✅ סיימתי</button></div>
+  </section>
+</main>
+<div id="fin" hidden><button id="fin-x" type="button" aria-label="סגירה">✕</button><div class="sheet">🦉</div><p>כל הכבוד! ✨</p><div id="fin-anim"></div></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

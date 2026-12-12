@@ -441,6 +441,25 @@ function tick() {
 async function userTracks(ch: Channel): Promise<Blob[]> {
   return (await store.kv<Blob[]>('music-files-' + ch)) ?? [];
 }
+/** Pieces OpenAI composed for a channel: they play after the channel's 10 built-in pieces. */
+async function aiTracks(ch: Channel): Promise<File[]> {
+  return (await store.kv<File[]>('music-ai-' + ch)) ?? [];
+}
+export async function addAiTracks(ch: Channel, files: File[]): Promise<number> {
+  const all = [...(await aiTracks(ch)), ...files];
+  await store.setKv('music-ai-' + ch, all);
+  return all.length;
+}
+export { aiTracks };
+export async function removeAiTrack(ch: Channel, i: number): Promise<void> {
+  const list = await aiTracks(ch); list.splice(i, 1); await store.setKv('music-ai-' + ch, list);
+}
+function playBlob(blob: Blob): Promise<void> {
+  audioEl = new Audio(URL.createObjectURL(blob));
+  audioEl.volume = music.volume;
+  audioEl.addEventListener('ended', () => next());
+  return audioEl.play().catch(() => { /* needs a tap first */ });
+}
 
 // ---------------- a tune of its own for each book made with Claude ----------------
 let bookTheme: { seed: number; style: string; title: string } | null = null;
@@ -484,15 +503,9 @@ async function start(): Promise<void> {
     return;
   }
   const own = await userTracks(ch);
-  if (own.length) {
-    const blob = own[i % own.length];
-    audioEl = new Audio(URL.createObjectURL(blob));
-    audioEl.volume = music.volume;
-    audioEl.addEventListener('ended', () => next());
-    try { await audioEl.play(); } catch { /* needs a tap first */ }
-    emit();
-    return;
-  }
+  if (own.length) { await playBlob(own[i % own.length]); emit(); return; }
+  const ai = await aiTracks(ch);
+  if (i % (10 + ai.length) >= 10) { await playBlob(ai[(i % (10 + ai.length)) - 10]); emit(); return; }
   const c = ensureCtx();
   if (c.state === 'suspended') await c.resume();
   current = piece(ch, i); step = -INTRO; nextTime = c.currentTime + 0.1;
@@ -516,7 +529,7 @@ export async function toggle(): Promise<void> { if (music.playing) pause(); else
 export async function next(): Promise<void> {
   if (bookTheme) { if (music.on) await start(); return; }
   const own = await userTracks(music.channel);
-  prefs.set('music.track', (music.track + 1) % (own.length || 10));
+  prefs.set('music.track', (music.track + 1) % (own.length || 10 + (await aiTracks(music.channel)).length));
   if (music.on) await start(); else emit();
 }
 export async function setChannel(ch: Channel): Promise<void> {
@@ -533,6 +546,9 @@ export async function nowPlaying(): Promise<string> {
   if (bookTheme) return `המנגינה של ${bookTheme.title}`;
   const own = await userTracks(music.channel);
   if (own.length) { const f = own[music.track % own.length] as File; return f.name?.replace(/\.[^.]+$/, '') || `שיר ${music.track + 1}`; }
+  const ai = await aiTracks(music.channel);
+  const k = music.track % (10 + ai.length);
+  if (k >= 10) return ai[k - 10].name?.replace(/\.[^.]+$/, '') || `שיר ${k + 1}`;
   return trackTitle(music.channel, music.track);
 }
 
