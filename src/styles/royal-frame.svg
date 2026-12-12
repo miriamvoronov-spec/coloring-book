@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 900" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="foil" x2="1" y2=".28" spreadMethod="reflect">
+   <stop stop-color="#854007"/><stop offset=".22" stop-color="#ca7812"/><stop offset=".35" stop-color="#ffe293"/><stop offset=".44" stop-color="#c77708"/><stop offset=".72" stop-color="#98500b"/><stop offset=".95" stop-color="#ffbf41"/><stop offset="1" stop-color="#9d5007"/>
+  </linearGradient>
+  <g id="corner">
+   <path fill="none" stroke="url(#foil)" stroke-width="4" d="M377 33 Q208 30 56 36 Q30 37 30 61 L28 451"/>
+   <path fill="none" stroke="#b76a0c" stroke-width="1.6" d="M378 39 Q206 37 62 42 Q36 42 36 66 L34 451"/>
+   <path fill="#ae6109" d="M22 27 Q44 26 44 48 Q23 48 22 27 M28 33 Q31 42 40 43Z" fill-rule="evenodd"/>
+   <path fill="none" stroke="#a85a0b" stroke-width="3" d="M49 55 C44 25 72 33 93 34 C68 35 81 60 50 55 C25 51 34 84 29 99 C41 78 59 88 49 55Z"/>
+   <path fill="#bd710c" d="M54 51 Q61 40 75 44 Q66 45 65 50Z M45 61 Q34 67 39 81 Q39 72 45 70Z M47 50 C25 50 20 56 23 65 Q27 55 47 50 M45 50 Q39 26 57 25 Q44 33 45 50"/>
+   <circle cx="49" cy="55" r="4" fill="#a95c0b"/>
+  </g>
+  <g id="half">
+   <use xlink:href="#corner"/><use xlink:href="#corner" transform="translate(800) scale(-1 1)"/>
+   <path fill="url(#foil)" d="M400 15 Q404 30 420 33 Q404 36 400 51 Q396 36 380 33 Q396 30 400 15"/>
+  </g>
+ </defs>
+ <use xlink:href="#half"/><use xlink:href="#half" transform="translate(0 900) scale(1 -1)"/>
+</svg>

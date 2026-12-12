@@ -1,3 +1,4 @@
+import '../styles/royal-book.css';
 import { sizes } from '../app/sizes';
 /**
  * Browsing a book like a real one: two pages side by side on an old leather
@@ -37,9 +38,10 @@ export class SpreadView {
 
     const mk = (cls: string) => h('div', { class: 'tome__side ' + cls });
     this.sides = { first: mk('tome__side--first'), second: mk('tome__side--second') };
+    this.sides[rtl ? 'second' : 'first'].classList.add('is-left');
     this.edges = { first: h('div', { class: 'tome__edge tome__edge--first', 'aria-hidden': 'true' }), second: h('div', { class: 'tome__edge tome__edge--second', 'aria-hidden': 'true' }) };
-    this.tome = h('div', { class: 'tome' + (rtl ? ' tome--rtl' : '') },
-      h('div', { class: 'tome__board', 'aria-hidden': 'true' }),
+    this.tome = h('div', { class: 'tome royal' + (rtl ? ' tome--rtl' : '') },
+      h('div', { class: 'tome__board', 'aria-hidden': 'true' }, h('span'), h('span')),
       this.edges.first, this.edges.second,
       this.sides.first, this.sides.second,
       h('div', { class: 'tome__spine', 'aria-hidden': 'true' }),
@@ -80,7 +82,11 @@ export class SpreadView {
 
   private leafEl(i: number | null): Promise<HTMLElement | null> {
     if (i == null) return Promise.resolve(null);
-    if (!this.cache.has(i)) this.cache.set(i, this.hooks.render(this.leaves[i]).then((el) => { el.classList.add('tpage'); return el; }));
+    if (!this.cache.has(i)) this.cache.set(i, this.hooks.render(this.leaves[i]).then(async (el) => {
+      el.classList.add('tpage');
+      await Promise.all(Array.from(el.querySelectorAll('img'), img => img.decode().catch(() => undefined)));
+      return el;
+    }));
     return this.cache.get(i)!;
   }
 
@@ -93,8 +99,9 @@ export class SpreadView {
     // two pages plus the binding around them
     // how big the open book appears is her choice for this kind of screen (settings → sizes)
     const k = sizes().book / 100;
-    let ph = maxH * k, pw = ph * this.aspect;
-    if (pw * 2 > maxW * k) { pw = (maxW * k) / 2; ph = pw / this.aspect; }
+    const ratio = Math.max(.92, Math.min(.98, this.aspect));
+    let ph = maxH * k / 1.13, pw = ph * ratio;
+    if (pw * 2 > maxW * k / 1.1) { pw = (maxW * k / 1.1) / 2; ph = pw / ratio; }
     this.tome.style.setProperty('--pw', pw + 'px');
     this.tome.style.setProperty('--ph', ph + 'px');
   }
@@ -103,9 +110,8 @@ export class SpreadView {
     // the page block: more paper on the side still to read
     const total = Math.max(1, this.spreads.length - 1);
     const done = i / total;
-    const max = 16;
-    this.edges.first.style.setProperty('--thick', (i === 0 ? 0 : Math.max(2, done * max)) + 'px');
-    this.edges.second.style.setProperty('--thick', (i === this.spreads.length - 1 ? 0 : Math.max(2, (1 - done) * max)) + 'px');
+    this.edges.first.style.setProperty('--thick', `calc(var(--pw) * ${.025 + done * .04})`);
+    this.edges.second.style.setProperty('--thick', `calc(var(--pw) * ${.065 - done * .04})`);
     this.tome.classList.toggle('tome--closed', i === 0 || i === this.spreads.length - 1);
     this.tome.classList.toggle('tome--front', i === 0);
     this.tome.classList.toggle('tome--back', i === this.spreads.length - 1);
@@ -133,43 +139,101 @@ export class SpreadView {
     if (n < 0) return 'start';
     if (n >= this.spreads.length) return 'end';
     this.busy = true;
-    const old = this.spreads[this.index], nu = this.spreads[n];
+    const nu = this.spreads[n];
     // the leaf lifts from one side and lands on the other
     const fromSide = d === 1 ? 'second' : 'first';
     const toSide = d === 1 ? 'first' : 'second';
-    const frontIdx = d === 1 ? old.second : old.first;
-    const backIdx = d === 1 ? nu.first : nu.second;
-    const [front, back] = await Promise.all([this.leafEl(frontIdx), this.leafEl(backIdx)]);
-    // underneath: the new page appears where the leaf lifted; the landing side keeps the old page until covered
-    await this.fill(this.sides[fromSide], d === 1 ? nu.second : nu.first);
-    if (reducedMotion()) { await this.show(n); this.busy = false; return 'ok'; }
-    paperFlip();
-    const leaf = h('div', { class: `tleaf tleaf--${fromSide}` },
-      h('div', { class: 'tleaf__face tleaf__front' }, front ? front.cloneNode(true) : h('div', { class: 'tleaf__blank' })),
-      h('div', { class: 'tleaf__face tleaf__back' }, back ? back.cloneNode(true) : h('div', { class: 'tleaf__blank' })),
-      h('div', { class: 'tleaf__light', 'aria-hidden': 'true' }));
-    if (frontIdx == null) leaf.querySelector('.tleaf__front')!.classList.add('is-empty');
-    if (backIdx == null) leaf.querySelector('.tleaf__back')!.classList.add('is-empty');
-    this.tome.append(leaf);
-    // which way round the spine depends on the side and the book's direction
-    const firstIsRight = this.rtl;
-    const leafOnRight = (fromSide === 'first') === firstIsRight;
-    const sign = leafOnRight ? -1 : 1;
-    const shade = h('div', { class: `tome__shade tome__shade--${toSide}` });
-    this.tome.append(shade);
-    const dur = 1050, ease = 'cubic-bezier(.3,.05,.25,1)';
-    shade.animate([{ opacity: 0 }, { opacity: 0.35, offset: 0.55 }, { opacity: 0 }], { duration: dur, easing: ease });
-    leaf.querySelector<HTMLElement>('.tleaf__light')!.animate([{ opacity: 0 }, { opacity: 0.5, offset: 0.45 }, { opacity: 0 }], { duration: dur, easing: ease });
-    await leaf.animate([
-      { transform: 'rotateY(0deg)' },
-      { transform: `rotateY(${90 * sign}deg) translateZ(6px)`, offset: 0.5 },
-      { transform: `rotateY(${180 * sign}deg)` }], { duration: dur, easing: ease, fill: 'forwards' }).finished;
-    await this.fill(this.sides[toSide], d === 1 ? nu.first : nu.second);
-    leaf.remove(); shade.remove();
-    this.index = n;
-    this.setEdges(n);
-    this.busy = false;
-    this.hooks.onChange();
-    return 'ok';
+    try {
+      if (reducedMotion()) {
+        await this.show(n);
+        return 'ok';
+      }
+      const [back] = await Promise.all([this.leafEl(nu[toSide]), this.leafEl(nu[fromSide])]);
+      const front = this.sides[fromSide].cloneNode(true) as HTMLElement;
+      const verso = this.sides[toSide].cloneNode(false) as HTMLElement;
+      verso.classList.toggle('is-empty', !back);
+      if (back) verso.append(back.cloneNode(true));
+      const right = !front.classList.contains('is-left');
+      const rigid = this.index === 0 || n === 0 || this.atEnd || n === this.count - 1;
+      const turn = this.curl(front, verso, right, rigid);
+      await this.fill(this.sides[fromSide], nu[fromSide]);
+      if (this.index === 0 || this.atEnd) this.setEdges(n);
+      try {
+        paperFlip();
+        await turn.play();
+        await this.show(n);
+      } finally {
+        turn.remove();
+      }
+      return 'ok';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Integrate a curved sheet from the hinge outward. Each narrow strip
+   * samples the same position on the recto and its reverse on the verso.
+   * The free edge trails the hinge, then settles flat on the other side. */
+  private curl(front: HTMLElement, back: HTMLElement, right: boolean, rigid: boolean) {
+    const count = rigid ? 1 : 16;
+    const sign = right ? 1 : -1;
+    const layer = h('div', { class: 'royal-turn', 'aria-hidden': 'true' });
+    const shadow = h('div', { class: 'royal-shadow' });
+    layer.append(shadow);
+    const strips = Array.from({ length: count }, (_, i) => {
+      const faces = [front, back].map((template, side) => {
+        const face = template.cloneNode(true) as HTMLElement;
+        const column = (side === 0) === right ? i : count - 1 - i;
+        face.style.left = `calc(var(--pw) * ${-column / count})`;
+        return face;
+      });
+      const light = h('div', { class: 'royal-light' });
+      const strip = h('div', { class: 'royal-strip' }, ...faces, light);
+      strip.style.width = `calc(var(--pw) / ${count} + ${i === count - 1 ? 0 : 1.4}px)`;
+      layer.append(strip);
+      return { strip, faces, light };
+    });
+    this.tome.append(layer);
+    const width = this.tome.getBoundingClientRect().width / 2;
+    const draw = (t: number) => {
+      const lift = Math.sin(Math.PI * t);
+      const step = width / count;
+      let x = 0, z = 0;
+      strips.forEach(({ strip, faces, light }, i) => {
+        const u = (i + .5) / count;
+        const angle = Math.PI * t + (rigid ? 0 : 1.12 * lift * (.5 - u));
+        const dx = sign * Math.cos(angle);
+        const dz = Math.sin(angle);
+        const reverse = angle > Math.PI / 2;
+        if (faces[0].hidden !== reverse) faces[0].hidden = reverse;
+        if (faces[1].hidden === reverse) faces[1].hidden = !reverse;
+        const scale = Math.abs(dx);
+        const left = x + Math.min(0, dx * step);
+        const height = 1 + .105 * (z + dz / count / 2);
+        const slope = rigid ? 0 : -.21 * dz * Math.sign(dx);
+        const startZ = z + (dx < 0 && !rigid ? dz / count : 0);
+        strip.style.transform = `matrix(${scale},${slope},0,${height},${left},${-startZ * width * .21})`;
+        light.style.opacity = String(dz * .22);
+        x += dx * step;
+        z += dz / count;
+      });
+      shadow.style.opacity = String(lift * .46);
+      shadow.style.transform = `translateX(${x * .65}px) scaleX(${.35 + lift})`;
+    };
+    draw(0);
+    return {
+      remove: () => layer.remove(),
+      play: () => new Promise<void>(resolve => {
+        let start: number | undefined;
+        const tick = (now: number) => {
+          start ??= now;
+          const t = Math.min(1, (now - start) / 1250);
+          draw(.55 * t + .45 * t * t * (3 - 2 * t));
+          if (t < 1 && layer.isConnected) requestAnimationFrame(tick);
+          else resolve();
+        };
+        requestAnimationFrame(tick);
+      }),
+    };
   }
 }
