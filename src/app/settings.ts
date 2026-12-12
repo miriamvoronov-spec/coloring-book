@@ -127,6 +127,11 @@ export function applySettings(): void {
     } else set('--muted', mix(bgc, '#ffffff', 0.6));
   }
   if (mode === 'light') root.style.setProperty('color-scheme', 'light');
+  // tell the browser which look the page already has, so a tablet's "dark mode for websites" leaves it alone
+  // (otherwise Samsung Internet re-darkens the gold and wood into maroon, and the tablet looks unlike the phone)
+  let scheme = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+  if (!scheme) { scheme = document.createElement('meta'); scheme.name = 'color-scheme'; document.head.appendChild(scheme); }
+  scheme.content = mode === 'light' ? 'only light' : 'dark light';
   // the browser's bar colour follows the look
   const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (bar) bar.content = getComputedStyle(root).getPropertyValue('--wood-1').trim() || '#2b1a10';
