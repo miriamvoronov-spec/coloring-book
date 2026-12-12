@@ -72,8 +72,22 @@ function radios(name: string, opts: [string, string][], value: string, set: (v: 
 
 export function settingsScreen(el: HTMLElement) {
   const s = settings();
-  const hello = h('p', { class: 'set-hello' }, `${greetingIcon()} ${greeting()}`);
-  const refreshHello = () => { hello.textContent = `${greetingIcon()} ${greeting()}`; };
+  const wishes = [
+    'פרפר קטן מחכה שתבחרי לו צבע 🦋',
+    'איזה צבע יש לחיוך שלך היום? 🎨',
+    'היום מותר לצבוע את השמש בוורוד 🌸',
+    'כוכב קטן שמר לך מקום בדף ✨',
+    'גם לעננים מגיע קצת סגול ☁️',
+    'יש לך דקה לצבוע חלום? 🌙',
+  ];
+  const next = prefs.get('settingsWishIndex', 0);
+  const index = wishes[next] ? next : 0;
+  prefs.set('settingsWishIndex', (index + 1) % wishes.length);
+  const salutation = h('span');
+  const hello = h('p', { class: 'set-hello' }, salutation, ' ', h('small', {}, wishes[index]));
+  hello.hidden = !prefs.get('showGreeting', true);
+  const refreshHello = () => { salutation.textContent = `${greetingIcon()} ${greeting()}!`; };
+  refreshHello();
 
   const name = h('input', { class: 'field', id: 'set-name', value: s.name, placeholder: 'השם שלך', maxlength: 30, autocomplete: 'given-name' }) as HTMLInputElement;
   name.addEventListener('input', () => { saveSettings({ name: name.value.trim() }); refreshHello(); });
