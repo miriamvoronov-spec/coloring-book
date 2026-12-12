@@ -378,13 +378,17 @@ export function settingsScreen(el: HTMLElement) {
     appBar({ title: 'הגדרות', back: { label: 'חזרה לספרייה', to: () => go(categoriesScreen, 'back') }, settings: false }),
     h('div', { class: 'settings__body' },
       hello,
-      toggle('להציג את המשפט ליד הברכה בהגדרות', showWish, (v) => {
-        showWish = v;
-        refreshGreetingLayout();
-        prefs.set('showSettingsWish', v);
-      }),
       section('איך לקרוא לך?', h('label', { for: 'set-name', class: 'set-label' }, 'השם יופיע בברכה לפי השעה: בוקר, צהריים, ערב ולילה'), name,
-        toggle('להציג ברכה לפי השעה', prefs.get('showGreeting', true), (v) => { hello.hidden = !v; prefs.set('showGreeting', v); })),
+        toggle('להציג ברכה לפי השעה', prefs.get('showGreeting', true), (v) => { hello.hidden = !v; prefs.set('showGreeting', v); }),
+        toggle('להציג את המשפט ליד הברכה בהגדרות', showWish, (v) => {
+          showWish = v;
+          refreshGreetingLayout();
+          prefs.set('showSettingsWish', v);
+        }),
+        toggle('להציג את המשפט היומי בפתיחה ובספרייה', !linePreview.hidden, (v) => {
+          linePreview.hidden = !v;
+          prefs.set('showLine', v);
+        })),
       section('🌗 מצב בהיר או כהה', h('p', { class: 'set-label' }, 'בהיר, כהה, או לפי ההגדרה של הטאבלט'),
         radios('מצב בהיר או כהה', MODES, s.mode, (v) => saveSettings({ mode: v as ModeId }))),
       section('עיצוב האפליקציה', themes, custom),
@@ -394,10 +398,6 @@ export function settingsScreen(el: HTMLElement) {
       section('📚 הכתב של שמות החוברות', h('p', { class: 'set-label' }, 'על הכריכה, השדרה ובראש הדף'), bookFonts),
       section('✨ לוגו', logos),
       section('💬 המשפט היומי',
-        toggle('להציג את המשפט היומי בפתיחה ובספרייה', !linePreview.hidden, (v) => {
-          linePreview.hidden = !v;
-          prefs.set('showLine', v);
-        }),
         h('p', { class: 'set-label' }, 'איזה סוג משפטים יופיע במסך הפתיחה. המשפט מתחלף כל יום.'), lineSet, linePreview),
       section('גופן הכותרות', fonts),
       section('📏 גודל החוברת והדף', sizesCard()),
