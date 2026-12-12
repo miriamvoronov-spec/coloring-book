@@ -16,6 +16,7 @@ import { prefs } from '../app/store';
 import { CHANNELS, addOwnTracks, music, ownTracks, removeOwnTrack, setChannel, setVolume, type Channel } from '../ui/music';
 import { exportLibrary, importLibrary } from '../app/backup';
 import { saveFile } from '../app/runtime';
+import { afterUpdateMessage, buildLabel, updateNow } from '../ui/update';
 
 function lockRow(): HTMLElement {
   const names: Record<string, string> = { none: 'בלי נעילה', pattern: 'דפוס', pin: 'קוד מספרים', password: 'סיסמה' };
@@ -240,6 +241,9 @@ export function settingsScreen(el: HTMLElement) {
   // ----- backup -----
   const restorePick = h('input', { type: 'file', accept: '.zip,application/zip', hidden: true }) as HTMLInputElement;
   const backupStatus = h('p', { class: 'set-label', role: 'status' });
+  const updateStatus = h('p', { class: 'set-label', role: 'status' }, buildLabel() ? `הגרסה שלך: ${buildLabel()}` : '');
+  const justUpdated = afterUpdateMessage();
+  if (justUpdated) { updateStatus.textContent = justUpdated; toast(justUpdated); }
   const backupBtn = h('button', { class: 'btn', type: 'button', onclick: async () => {
     try { const b = await exportLibrary((m) => { backupStatus.textContent = m; }); backupStatus.textContent = await saveFile(`miriam-library-${new Date().toISOString().slice(0, 10)}.zip`, b); }
     catch (e) { console.error(e); backupStatus.textContent = 'הגיבוי נכשל. אולי הספרייה גדולה מדי לגיבוי אחד.'; }
@@ -312,6 +316,9 @@ export function settingsScreen(el: HTMLElement) {
       section('📖 חוברות', h('p', { class: 'set-label' }, 'כיוון הדפדוף לחוברות חדשות שמוסיפים. לכל חוברת אפשר לשנות בלחיצה ארוכה במדף.'), dir),
       section('💾 גיבוי ושחזור', h('p', { class: 'set-label' }, 'כל החוברות והצביעה שלך בקובץ אחד, להעברה לטאבלט אחר או לשמירה.'),
         h('div', { class: 'form__actions' }, backupBtn, h('button', { class: 'btn btn--ghost', type: 'button', onclick: () => restorePick.click() }, '📂 שחזור מגיבוי')), restorePick, backupStatus),
+      section('🔄 עדכון', h('p', { class: 'set-label' }, 'האפליקציה מתעדכנת לבד כשהיא נפתחת וכל כמה דקות. הכפתור מביא את הגרסה החדשה מיד. החוברות והצביעה לא נפגעות.'),
+        updateStatus,
+        h('button', { class: 'btn btn--gold', type: 'button', onclick: () => void updateNow((t) => { updateStatus.textContent = t; }) }, '🔄 עדכון עכשיו')),
       section('📲 התקנה במסך הבית', h('p', { class: 'set-label' }, 'אייקון במסך הבית שפותח את האפליקציה בלחיצה אחת.'),
         h('button', { class: 'btn btn--gold', type: 'button', onclick: async () => (await import('../ui/install')).installApp() }, '📲 להתקנה')),
       section('🌟 קרדיטים', credits),

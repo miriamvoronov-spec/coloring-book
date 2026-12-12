@@ -6,14 +6,18 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 // `vite build --mode artifact` → one self-contained HTML file in dist-artifact/,
 //                                published as a private claude.ai Artifact.
 export default defineConfig(({ mode }) => {
+  // Shown in Settings → "🔄 עדכון", so she can see which version she has.
+  const define = { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) };
   if (mode === 'artifact') {
     return {
+      define,
       base: './',
       plugins: [viteSingleFile()],
       build: { outDir: 'dist-artifact', emptyOutDir: true, rollupOptions: { input: 'artifact.html' } },
     };
   }
   return {
+    define,
     base: './',
     plugins: [
       VitePWA({
